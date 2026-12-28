@@ -51,6 +51,10 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
       'nb3-mascots-african-global-2027',
       'nb3-mascots-holidays-celebration-2027',
       'nb3-mascots-objects-lifestyle-2027',
+      'nb3-mascots-sports-fitness-2027',
+      'nb3-mascots-music-creator-2027',
+      'nb3-mascots-science-space-2027',
+      'nb3-mascots-commerce-pets-2027',
     ],
   },
   {
@@ -67,9 +71,14 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
   {
     id: 'club-nightlife',
     pattern:
-      /\b(club|dj|party|rave|detty\s*december|nightlife|lounge|vip|bottle\s*service|champagne|afrobeats|concert|afterparty|turn\s*up|friday\s*night|rooftop)\b/i,
-    seedTerms: ['club', 'disco ball', 'dj', 'champagne', 'vip', 'neon ring', 'stage mic'],
-    preferredPackIds: ['nb3-club-party-dj-2027', 'nb3-afrobeats-nightlife-2027', 'nb3-hum27-music-dj-nightlife'],
+      /\b(club|dj|party|rave|detty\s*december|nightlife|lounge|vip|bottle\s*service|champagne|afrobeats|concert|afterparty|turn\s*up|friday\s*night|rooftop|music|band|festival|jazz|rock|guitar|piano|violin|drums|singer|album|podcast|vinyl)\b/i,
+    seedTerms: ['club', 'disco ball', 'dj', 'champagne', 'vip', 'neon ring', 'stage mic', 'music', 'afrobeats'],
+    preferredPackIds: [
+      'nb3-mascots-music-creator-2027',
+      'nb3-club-party-dj-2027',
+      'nb3-afrobeats-nightlife-2027',
+      'nb3-hum27-music-dj-nightlife',
+    ],
   },
   {
     id: 'lagos-abuja-landmarks',
@@ -87,9 +96,9 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
   {
     id: 'medical-healthcare',
     pattern:
-      /\b(medical|hospital|clinic|doctor|nurse|health|healthcare|pharmacy|dental|xray|x-ray|lab|laboratory|diagnostic|stethoscope|surgeon|patient|clinical|vaccine|ppe)\b/i,
-    seedTerms: ['medical', 'hospital', 'doctor', 'xray', 'lab', 'equipment', 'ppe', 'clinic'],
-    preferredPackIds: ['simready-medical-lab', 'nb3-hum27-healthcare-medical'],
+      /\b(medical|hospital|clinic|doctor|nurse|health|healthcare|pharmacy|dental|xray|x-ray|lab|laboratory|diagnostic|stethoscope|surgeon|patient|clinical|vaccine|ppe|science|chemistry|biology|physics|astronomy|space|nasa|mars|education|edtech|school|university|graduation|vet|stem)\b/i,
+    seedTerms: ['medical', 'hospital', 'doctor', 'xray', 'lab', 'equipment', 'science', 'astronaut', 'clinic'],
+    preferredPackIds: ['nb3-mascots-science-space-2027', 'simready-medical-lab', 'nb3-hum27-healthcare-medical'],
   },
   {
     id: 'automotive-industrial',
@@ -106,16 +115,17 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
     id: 'logistics-warehouse',
     pattern:
       /\b(warehouse|logistics|shipping|delivery|cargo|pallet|crate|cardboard\s*box|package|parcel|courier|freight|supply\s*chain|fulfillment|forklift|storage|inventory)\b/i,
-    seedTerms: ['box', 'pallet', 'crate', 'warehouse', 'package', 'container', 'shipping', 'rack'],
-    preferredPackIds: ['simready-warehouse-logistics', 'simready-packaging-retail'],
+    seedTerms: ['box', 'pallet', 'crate', 'warehouse', 'package', 'container', 'shipping', 'rack', 'courier'],
+    preferredPackIds: ['nb3-mascots-commerce-pets-2027', 'simready-warehouse-logistics', 'simready-packaging-retail'],
   },
   {
     id: 'food-qsr',
     pattern:
-      /\b(food|menu|burger|pizza|jollof|suya|pepper\s*soup|puff\s*puff|restaurant|cafe|qsr|kitchen|grill|shawarma|chicken|coffee|espresso|kettle|brunch|catering|buka|meal|dish|chef|bakery)\b/i,
-    seedTerms: ['burger', 'jollof', 'pizza', 'coffee', 'kettle', 'mug', 'kitchen', 'chef', 'plate'],
+      /\b(food|menu|burger|pizza|jollof|suya|pepper\s*soup|puff\s*puff|restaurant|cafe|qsr|kitchen|grill|shawarma|chicken|coffee|espresso|kettle|brunch|catering|buka|meal|dish|chef|bakery|sushi|taco|donut|gelato|ice\s*cream|avocado|pastry|barista)\b/i,
+    seedTerms: ['burger', 'jollof', 'pizza', 'coffee', 'kettle', 'mug', 'kitchen', 'chef', 'plate', 'bakery'],
     preferredPackIds: [
       'nb3-mascots-food-cafe-2027',
+      'nb3-mascots-commerce-pets-2027',
       'nb3-mascots-african-global-2027',
       'nb3-food-cafe-2027',
       'nb3-nigeria-brands-qsr-2027',
@@ -143,6 +153,7 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
     seedTerms: ['fintech', 'payment card', 'laptop', 'monitor', 'desk', 'robot', 'chip', 'phone', 'founder'],
     preferredPackIds: [
       'nb3-mascots-tech-startup-2027',
+      'nb3-mascots-science-space-2027',
       'nb3-mascots-objects-lifestyle-2027',
       'nb3-fintech-banking-2026',
       'nb3-ai-robotics-2027',
@@ -155,9 +166,10 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
   {
     id: 'sports-fitness',
     pattern:
-      /\b(sport|sports|football|soccer|basketball|nba|nfl|boxing|ufc|fight\s*night|gym|fitness|workout|marathon|trophy|championship|matchday|tournament|jersey|athlete|runner)\b/i,
-    seedTerms: ['basketball', 'football', 'trophy', 'boxing', 'dumbbell', 'sneaker', 'athlete', 'fitness'],
+      /\b(sport|sports|football|soccer|basketball|nba|nfl|boxing|ufc|mma|fight\s*night|gym|fitness|workout|marathon|trophy|championship|matchday|tournament|jersey|athlete|runner|tennis|yoga|pilates|cycling|swimming|golf|baseball|karate|f1|racing|snowboard|volleyball|rugby|cricket|archery|coach|referee)\b/i,
+    seedTerms: ['basketball', 'football', 'trophy', 'boxing', 'dumbbell', 'sneaker', 'athlete', 'fitness', 'mascot'],
     preferredPackIds: [
+      'nb3-mascots-sports-fitness-2027',
       'nb3-basketball-hoops-2027',
       'nb3-gridiron-football-2027',
       'nb3-football-fightnight-2027',
@@ -181,16 +193,22 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
   {
     id: 'real-estate',
     pattern:
-      /\b(real\s*estate|property|duplex|villa|house|apartment|shortlet|land|estate|plot|office\s*space|tower|to\s*let|for\s*sale|solar|realtor|furniture|interior|decor|chair|sofa|lamp)\b/i,
-    seedTerms: ['villa', 'keys', 'tower', 'chair', 'lamp', 'furniture', 'decor', 'house', 'realtor'],
-    preferredPackIds: ['nb3-realestate-green-2027', 'simready-interior-decor', 'nb3-hum27-realestate-property'],
+      /\b(real\s*estate|property|duplex|villa|house|apartment|shortlet|land|estate|plot|office\s*space|tower|to\s*let|for\s*sale|solar|realtor|furniture|interior|decor|chair|sofa|lamp|hotel|travel|tourism|florist|lawyer|accountant|tax)\b/i,
+    seedTerms: ['villa', 'keys', 'tower', 'chair', 'lamp', 'furniture', 'decor', 'house', 'realtor', 'hotel', 'travel'],
+    preferredPackIds: [
+      'nb3-mascots-commerce-pets-2027',
+      'nb3-realestate-green-2027',
+      'simready-interior-decor',
+      'nb3-hum27-realestate-property',
+    ],
   },
   {
     id: 'human-creators-portraits',
     pattern:
-      /\b(youtube|thumbnail|creator|reaction|shocked|pointing|founder|ceo|executive|shopper|ecommerce|podcast|influencer|speaker|student|graduate|wedding|bride|groom|portrait|person|people|model)\b/i,
-    seedTerms: ['creator', 'reaction', 'founder', 'shopper', 'speaker', 'portrait', 'editorial'],
+      /\b(youtube|thumbnail|creator|reaction|shocked|pointing|founder|ceo|executive|shopper|ecommerce|podcast|influencer|speaker|student|graduate|wedding|bride|groom|portrait|person|people|model|vlog|vlogger|streamer|film|photographer|painter)\b/i,
+    seedTerms: ['creator', 'reaction', 'founder', 'shopper', 'speaker', 'portrait', 'editorial', 'vlogger'],
     preferredPackIds: [
+      'nb3-mascots-music-creator-2027',
       'nb3-hum27-creators-reactions',
       'nb3-hum27-founders-corporate',
       'nb3-hum27-ecommerce-shoppers',
