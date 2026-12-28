@@ -141,7 +141,7 @@ export const MASTERPIECE_TEMPLATES: StarterTemplate[] = [
         fontWeight: '800',
         letterSpacing: 4,
       }),
-      txtLayer('kg-headline', 'Main Offer', 'UP TO 45% OFF', 64, 126, 780, 104, '#FFFFFF', {
+      txtLayer('kg-headline', 'Main Offer', 'UP TO 45% OFF', 64, 136, 780, 86, '#FFFFFF', {
         zIndex: 6,
         fontFamily: 'Space Grotesk',
         fontWeight: '900',
@@ -152,9 +152,9 @@ export const MASTERPIECE_TEMPLATES: StarterTemplate[] = [
         'Product Offer',
         'MacBook Pro, RTX Gaming Laptops & Accessories',
         64,
-        270,
-        760,
-        32,
+        248,
+        740,
+        30,
         '#E2E8F0',
         {
           zIndex: 6,
