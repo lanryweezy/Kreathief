@@ -176,16 +176,17 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             .catch(() => {});
         } else if (
           !cancelled &&
-          window.location.pathname === '/editor' &&
-          (new URLSearchParams(window.location.search).get('review') === '1' ||
-            new URLSearchParams(window.location.search).get('remix') === '1' ||
-            new URLSearchParams(window.location.search).has('tool') ||
-            new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment')
+          ((window.location.pathname === '/editor' &&
+            (new URLSearchParams(window.location.search).get('review') === '1' ||
+              new URLSearchParams(window.location.search).get('remix') === '1' ||
+              new URLSearchParams(window.location.search).has('tool') ||
+              new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment')) ||
+            (window.location.pathname === '/node' && new URLSearchParams(window.location.search).get('studio') === '1'))
         ) {
           const params = new URLSearchParams(window.location.search);
           const isRemix = params.get('remix') === '1';
-          const isToolEntry = params.has('tool');
-          // Preserve anonymous review, direct tool launches (?tool=ad-batch/mockups/elements), or 1-click viral remix sessions without forcing an auth wall
+          const isToolEntry = params.has('tool') || params.get('studio') === '1';
+          // Preserve anonymous review, direct tool/node launches (?tool=* or /node?studio=1), or 1-click viral remix sessions without forcing an auth wall
           setUser({
             id: `${isRemix ? 'remix' : isToolEntry ? 'guest' : 'reviewer'}_${crypto.randomUUID().slice(0, 7)}`,
             email: isRemix ? 'remix@kreathief.app' : isToolEntry ? 'guest@kreathief.app' : 'reviewer@kreathief.app',
@@ -524,7 +525,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             path="/node"
             element={
               <Suspense fallback={<LoadingFallback />}>
-                {user ? (
+                {user || new URLSearchParams(location.search).get('studio') === '1' ? (
                   <div className="fixed inset-0 z-[100] bg-surface-dark-2">
                     <NodeGraph
                       onClose={() => navigate('/editor')}

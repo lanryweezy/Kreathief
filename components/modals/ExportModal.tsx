@@ -1850,7 +1850,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       {preflightSummary.ready ? 'Print-Ready Preflight: Passed' : 'Print-Ready Preflight: Warnings'}
                     </span>
                     <span className="text-[10px] font-mono opacity-80">
-                      {preflightSummary.gamutCount === 0 ? 'CMYK Safe' : `${preflightSummary.gamutCount} RGB Gamut`}
+                      {preflightSummary.gamutCount === 0
+                        ? 'CMYK Safe'
+                        : isPrintMode && format === 'pdf'
+                          ? `${preflightSummary.gamutCount} RGB -> ICC CMYK`
+                          : `${preflightSummary.gamutCount} RGB Gamut`}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-gray-300">

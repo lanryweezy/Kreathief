@@ -106,6 +106,42 @@ const topologicalSort = (nodes: GraphNode[], wires: GraphWire[]): string[] => {
   return sorted;
 };
 
+function computeAutoArrangedNodes(nodes: GraphNode[], wires: GraphWire[]): GraphNode[] {
+  if (nodes.length === 0) {
+    return nodes;
+  }
+  const order = topologicalSort(nodes, wires);
+  const depth = new Map<string, number>();
+  for (const id of order) {
+    let d = 0;
+    for (const w of wires) {
+      if (w.toNode === id) {
+        d = Math.max(d, (depth.get(w.fromNode) ?? 0) + 1);
+      }
+    }
+    depth.set(id, d);
+  }
+  const columns = new Map<number, string[]>();
+  for (const n of nodes) {
+    const col = depth.get(n.id) ?? 0;
+    const list = columns.get(col) || [];
+    list.push(n.id);
+    columns.set(col, list);
+  }
+  const colWidth = 340;
+  const rowHeight = 320;
+  const posMap = new Map<string, { x: number; y: number }>();
+  for (const [col, ids] of columns.entries()) {
+    ids.forEach((id, rowIdx) => {
+      posMap.set(id, { x: 60 + col * colWidth, y: 80 + rowIdx * rowHeight });
+    });
+  }
+  return nodes.map((n) => {
+    const pos = posMap.get(n.id);
+    return pos ? { ...n, x: pos.x, y: pos.y } : n;
+  });
+}
+
 const STORAGE_KEY = 'kreathief_node_graph_v1';
 const MAX_HISTORY = 30;
 
@@ -732,12 +768,14 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       }, 0);
       wireIdCounter = Math.max(wireIdCounter, maxWireId);
 
+      const arrangedNodes = computeAutoArrangedNodes([...preset.graph.nodes], preset.graph.wires);
+
       set({
         graph: {
           id: `graph-${Date.now()}`,
           name: preset.graph.name,
           description: preset.graph.description,
-          nodes: [...preset.graph.nodes],
+          nodes: arrangedNodes,
           wires: [...preset.graph.wires],
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -855,38 +893,9 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       if (graph.nodes.length === 0) {
         return;
       }
-      const order = topologicalSort(graph.nodes, graph.wires);
-      const depth = new Map<string, number>();
-      for (const id of order) {
-        let d = 0;
-        for (const w of graph.wires) {
-          if (w.toNode === id) {
-            d = Math.max(d, (depth.get(w.fromNode) ?? 0) + 1);
-          }
-        }
-        depth.set(id, d);
-      }
-      const columns = new Map<number, string[]>();
-      for (const n of graph.nodes) {
-        const col = depth.get(n.id) ?? 0;
-        const list = columns.get(col) || [];
-        list.push(n.id);
-        columns.set(col, list);
-      }
-      const colWidth = 300;
-      const rowHeight = 230;
-      const posMap = new Map<string, { x: number; y: number }>();
-      for (const [col, ids] of columns.entries()) {
-        ids.forEach((id, rowIdx) => {
-          posMap.set(id, { x: 60 + col * colWidth, y: 80 + rowIdx * rowHeight });
-        });
-      }
       const nextGraph: NodeGraph = {
         ...graph,
-        nodes: graph.nodes.map((n) => {
-          const pos = posMap.get(n.id);
-          return pos ? { ...n, x: pos.x, y: pos.y } : n;
-        }),
+        nodes: computeAutoArrangedNodes(graph.nodes, graph.wires),
         updatedAt: Date.now(),
       };
       set(pushHistory(graph, nextGraph));

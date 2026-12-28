@@ -114,7 +114,7 @@ function isPublicMarketingRoute(pathname: string, search: string): boolean {
   if (pathname === '/remix' || pathname.startsWith('/remix/')) {
     return true;
   }
-  if (search.includes('share=')) {
+  if (search.includes('share=') || (pathname === '/node' && search.includes('studio=1'))) {
     return false;
   }
   // Always allow visitors (even signed-in users sharing links) to view Showcase, Pricing & Client Mockup Proofs directly.

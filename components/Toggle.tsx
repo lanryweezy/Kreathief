@@ -39,8 +39,8 @@ export const Toggle: React.FC<ToggleProps> = ({
         className={`
           relative inline-flex items-center rounded-full transition-all duration-200
           ${s.track}
-          ${checked ? 'bg-brand-600 shadow-glow-brand' : 'bg-surface-dark-4'}
-          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark-1
+          ${checked ? 'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.45)]' : 'bg-zinc-700/80 border border-white/10'}
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark-1
           ${!disabled && 'active:scale-95'}
         `}
       >

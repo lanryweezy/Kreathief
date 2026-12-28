@@ -22,7 +22,7 @@ export const NodeWorkspaceLanding: React.FC = () => {
   }, []);
 
   const handleStart = () => {
-    navigate('/editor?tool=assistant');
+    navigate('/node?studio=1');
   };
 
   return (
@@ -46,9 +46,9 @@ export const NodeWorkspaceLanding: React.FC = () => {
       <section className="pt-14 pb-24 sm:pt-20 sm:pb-28 px-6 max-w-5xl mx-auto text-center relative z-10">
         <motion.div
           style={{ y: yHero, opacity: opacityHero }}
-          initial={{ opacity: 0, y: 32 }}
+          initial={{ opacity: 0.96, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center"
         >
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-zinc-200 text-[11px] font-bold uppercase tracking-[0.18em] mb-8">
@@ -87,12 +87,11 @@ export const NodeWorkspaceLanding: React.FC = () => {
           className="relative rounded-[28px] overflow-hidden border border-white/15 bg-[#0e0e16]/95 shadow-[0_40px_100px_rgba(0,0,0,0.85)] aspect-video group"
         >
           <div className="absolute inset-0 bg-gradient-to-t from-[#08080d] via-transparent to-transparent opacity-60 z-10 pointer-events-none" />
-          <OptimizedPicture
-            src="/images/screenshot_editor_main.webp"
-            avifSrc="/images/screenshot_editor_main.avif"
+          <img
+            src="/showcase/shots/node-studio-live.png"
             alt="Kreathief Node Engine Workspace"
-            width={1920}
-            height={1200}
+            width={1440}
+            height={900}
             loading="eager"
             decoding="async"
             fetchPriority="high"

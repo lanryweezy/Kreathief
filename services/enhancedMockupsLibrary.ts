@@ -171,7 +171,7 @@ export const ENHANCED_MOCKUPS: MockupDef[] = [
     id: 'onyx_streetwear_tee',
     name: 'Onyx 300GSM Heavyweight Streetwear Tee',
     category: 'Streetwear',
-    bg: 'https://images.unsplash.com/photo-1571455786673-9d9d6c194f90?auto=format&fit=crop&w=1200&q=88',
+    bg: 'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=1200&q=88',
     defaultPlacement: defPlace(26, 31, 38, 0, 0, 0, 0.94, 'source-over'),
     tags: ['streetwear', 'black', 'onyx', 'tee', 'dark', 'heavyweight'],
     substrateType: 'fabric',

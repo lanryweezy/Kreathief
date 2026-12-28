@@ -97,33 +97,31 @@ export function classifyUserIntentFast(context: IntentClassificationContext): De
     };
   }
 
-  // Rule 1.5: Deterministic Local Canvas FX Bypass (< 50ms SVG filter instead of 15s Fal.ai pipeline)
+  // Rule 1.5: Deterministic Local Canvas Surface FX (< 20ms, 0 credits instead of cloud LLM / 15s Fal.ai)
   if (
     context.activeLayerCount >= 1 &&
-    /\b(liquid chrome|gold chrome|rose chrome|bubble gloss|bubble text|thermal heatmap|infrared|acid duotone|gradient map)\b/i.test(
-      rawPrompt
-    )
+    /\b(liquid chrome|gold chrome|rose chrome|neon glow|hard shadow|bubble gloss|bubble text)\b/i.test(rawPrompt)
   ) {
     return {
-      decision: 'in_place_transform',
-      confidence: 0.96,
+      decision: 'text_effects_agent',
+      confidence: 0.97,
       latencyMs: Math.round(performance.now() - startTime),
-      reasoningBrief: 'Deterministic local SVG Surface FX / Gradient Map — bypassing slow image gen',
+      reasoningBrief: 'Deterministic local Surface FX — instant 0-credit execution bypassing cloud LLM',
       source: 'local_fast_kernel',
     };
   }
 
-  // Domain Routing: Omnichannel Campaign (only explicit multi-format / multi-channel requests)
+  // Domain Routing: Omnichannel Campaign, 12-Angle Static Ad Batch, and 1-Click Launch Drop
   if (
-    /\b(multi-channel|omnichannel|across platforms|all sizes|social pack|matching social|matching formats|resize for all)\b/i.test(
+    /\b(multi-channel|omnichannel|across platforms|all sizes|social pack|matching social|matching formats|resize for all|ad\s*batch|12\s*(?:static\s*)?ads?|static\s*ad\s*batch|meta\s*ads?\s*batch|launch\s*drop|6-piece|six-piece|launch\s*kit|product\s*launch\s*pack)\b/i.test(
       rawPrompt
     )
   ) {
     return {
       decision: 'omnichannel_campaign',
-      confidence: 0.95,
+      confidence: 0.96,
       latencyMs: Math.round(performance.now() - startTime),
-      reasoningBrief: 'User explicitly requested a multi-format campaign',
+      reasoningBrief: 'User explicitly requested a multi-format campaign, ad batch, or launch drop kit',
       source: 'local_fast_kernel',
     };
   }

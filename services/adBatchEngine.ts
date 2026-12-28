@@ -416,6 +416,15 @@ function computeContrastFloor(palette: AdBatchStylePreset): number {
   return Number(Math.min(c1, c2, c3).toFixed(2));
 }
 
+function resolveProductStageFill(productUrl: string, palette: AdBatchStylePreset, fallback: string): string {
+  const isDarkTheme = palette.id === 'obsidian-dtc' || palette.id === 'streetwear-drop' || palette.id === 'cobalt-saas';
+  const isDarkGarment = /(hoodie|sweatpants|onyx|black-tee|dark-garment)/i.test(productUrl);
+  if (isDarkTheme && isDarkGarment) {
+    return '#EAE8E2';
+  }
+  return fallback;
+}
+
 function build01HeroOffer(b: NormalizedAdBrief, p: AdBatchStylePreset, logoSrc: string): StaticAdVariant {
   const w = 1080;
   const h = 1350;
@@ -451,7 +460,7 @@ function build01HeroOffer(b: NormalizedAdBrief, p: AdBatchStylePreset, logoSrc: 
       lineHeight: 1.06,
       letterSpacing: -1.2,
     }),
-    makeRect('Product Stage', 110, 420, w - 220, 640, p.bgAlt, {
+    makeRect('Product Stage', 110, 420, w - 220, 640, resolveProductStageFill(b.productImageUrl, p, p.bgAlt), {
       cornerRadius: 28,
       stroke: { color: p.border, width: 2 },
     }),
@@ -513,7 +522,7 @@ function build02UsVsThem(b: NormalizedAdBrief, p: AdBatchStylePreset): StaticAdV
       lineHeight: 1.06,
       letterSpacing: -1,
     }),
-    makeRect('Mini Product Frame', w - 260, 72, 196, 196, p.surface, {
+    makeRect('Mini Product Frame', w - 260, 72, 196, 196, resolveProductStageFill(b.productImageUrl, p, p.surface), {
       cornerRadius: 24,
       stroke: { color: p.border, width: 2 },
     }),
@@ -745,7 +754,7 @@ function build04SocialProof(b: NormalizedAdBrief, p: AdBatchStylePreset): Static
     makeText('Product Caption', `${b.brandName} · ${b.productName}`, 100, 712, 540, 32, 20, p.muted, p.bodyFont, {
       fontWeight: '500',
     }),
-    makeRect('Right Product Frame', 690, 170, 300, 570, p.bgAlt, {
+    makeRect('Right Product Frame', 690, 170, 300, 570, resolveProductStageFill(b.productImageUrl, p, p.bgAlt), {
       cornerRadius: 24,
       stroke: { color: p.border, width: 2 },
     }),
@@ -815,7 +824,7 @@ function build05BoldStat(b: NormalizedAdBrief, p: AdBatchStylePreset): StaticAdV
       fontWeight: '500',
       lineHeight: 1.32,
     }),
-    makeRect('Product Frame', 606, 154, 402, 660, p.surface, {
+    makeRect('Product Frame', 606, 154, 402, 660, resolveProductStageFill(b.productImageUrl, p, p.surface), {
       cornerRadius: 28,
       stroke: { color: p.border, width: 2 },
     }),
@@ -1047,7 +1056,7 @@ function build08UrgencyDrop(b: NormalizedAdBrief, p: AdBatchStylePreset): Static
       lineHeight: 1.04,
       letterSpacing: -1.4,
     }),
-    makeRect('Product Stage', 96, 512, w - 192, 680, p.surface, {
+    makeRect('Product Stage', 96, 512, w - 192, 680, resolveProductStageFill(b.productImageUrl, p, p.surface), {
       cornerRadius: 36,
       stroke: { color: p.border, width: 2 },
     }),
@@ -1111,7 +1120,7 @@ function build09SpecGrid(b: NormalizedAdBrief, p: AdBatchStylePreset): StaticAdV
       textAlign: 'right',
       fontWeight: '800',
     }),
-    makeRect('Center Showcase', 64, 108, w - 128, 430, p.surface, {
+    makeRect('Center Showcase', 64, 108, w - 128, 430, resolveProductStageFill(b.productImageUrl, p, p.surface), {
       cornerRadius: 28,
       stroke: { color: p.border, width: 2 },
     }),
@@ -1173,7 +1182,7 @@ function build10PriceAnchor(b: NormalizedAdBrief, p: AdBatchStylePreset): Static
       lineHeight: 1.08,
       letterSpacing: -1,
     }),
-    makeRect('Product Card', 180, 294, w - 360, 440, p.surface, {
+    makeRect('Product Card', 180, 294, w - 360, 440, resolveProductStageFill(b.productImageUrl, p, p.surface), {
       cornerRadius: 30,
       stroke: { color: p.border, width: 2 },
     }),

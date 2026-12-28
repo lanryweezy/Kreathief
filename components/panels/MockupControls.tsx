@@ -413,7 +413,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
         </div>
 
         {/* Scrollable body per tab */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar px-3.5 py-2.5 space-y-2.5">
+        <div className="flex-1 overflow-y-auto custom-scrollbar px-3.5 pt-2.5 pb-8 space-y-2.5">
           {fullControlsTab === 'quick' && (
             <>
               {/* 0. Direct Artwork Source (Canvas Artboards vs Upload Logo / Sample + No White BG + Invert) */}
