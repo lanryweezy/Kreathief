@@ -13,11 +13,10 @@ export const MediaPanel: React.FC = () => {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'all', label: 'All' },
+    { id: 'uploads', label: 'Uploads' },
     { id: 'unsplash', label: 'Unsplash' },
     { id: 'pexels', label: 'Pexels' },
     { id: 'freepik', label: 'Freepik' },
-    { id: 'iconscout', label: 'Icons' },
-    { id: 'uploads', label: 'Uploads' },
   ];
 
   const handleTabChange = (id: string) => {

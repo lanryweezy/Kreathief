@@ -138,7 +138,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
               type="button"
               onClick={() => setActiveTab('resize')}
               className={`py-1.5 px-2 rounded-md text-[11px] font-bold transition-all ${
-                activeTab === 'resize' ? 'bg-brand-600 text-white shadow' : 'text-gray-400 hover:text-white'
+                activeTab === 'resize' ? 'bg-white text-zinc-950 shadow' : 'text-gray-400 hover:text-white'
               }`}
             >
               Smart Resize
@@ -147,7 +147,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
               type="button"
               onClick={() => setActiveTab('pack')}
               className={`py-1.5 px-2 rounded-md text-[11px] font-bold transition-all flex items-center justify-center ${
-                activeTab === 'pack' ? 'bg-brand-600 text-white shadow' : 'text-gray-400 hover:text-white'
+                activeTab === 'pack' ? 'bg-white text-zinc-950 shadow' : 'text-gray-400 hover:text-white'
               }`}
             >
               Multi-Format
@@ -220,7 +220,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                         handleResizeApply(w, h, `Custom ${w}x${h}`);
                       }
                     }}
-                    className="flex-1 py-1 bg-brand-600 hover:bg-brand-500 text-white rounded text-[11px] font-bold transition-colors"
+                    className="flex-1 py-1 bg-white hover:bg-zinc-200 text-zinc-950 rounded text-[11px] font-bold transition-colors"
                   >
                     Apply
                   </button>
@@ -239,7 +239,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                         e.stopPropagation();
                         setUnit(u);
                       }}
-                      className={`px-2 py-1 text-[10px] font-bold rounded transition-all ${unit === u ? 'bg-brand-600 text-white shadow-sm' : 'text-gray-500 hover:text-white'}`}
+                      className={`px-2 py-1 text-[10px] font-bold rounded transition-all ${unit === u ? 'bg-white text-zinc-950 shadow-sm' : 'text-gray-400 hover:text-white'}`}
                     >
                       {u.toUpperCase()}
                     </button>
@@ -262,7 +262,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                           onClick={() => handleResizeApply(preset.width, preset.height, preset.name)}
                           className={`w-full text-left px-3 py-2 rounded flex items-center justify-between group transition-colors ${
                             currentSize.width === preset.width && currentSize.height === preset.height
-                              ? 'bg-brand-600/10 text-brand-400'
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
                               : 'text-gray-300 hover:bg-surface-dark-4 hover:text-white'
                           }`}
                         >
@@ -273,7 +273,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                             </span>
                           </div>
                           {currentSize.width === preset.width && currentSize.height === preset.height && (
-                            <Icons.Check className="w-4 h-4 text-brand-500" />
+                            <Icons.Check className="w-4 h-4 text-emerald-400" />
                           )}
                         </button>
                       ))}
@@ -289,7 +289,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                 <button
                   type="button"
                   onClick={() => setSelectedPackIds(['ig-square', 'ig-story', 'ig-portrait', 'yt-thumb'])}
-                  className="text-[10px] font-bold text-brand-400 hover:text-brand-300"
+                  className="text-[10px] font-bold text-emerald-400 hover:text-emerald-300"
                 >
                   Social Pack (4)
                 </button>
@@ -302,7 +302,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                       key={preset.id}
                       className={`flex items-center justify-between px-2.5 py-2 rounded-lg border cursor-pointer transition-colors ${
                         checked
-                          ? 'bg-brand-600/15 border-brand-500/40 text-white'
+                          ? 'bg-emerald-500/15 border-emerald-500/35 text-white'
                           : 'bg-surface-dark-3/50 border-white/5 text-gray-300 hover:border-white/15'
                       }`}
                     >
@@ -311,7 +311,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                           type="checkbox"
                           checked={checked}
                           onChange={() => togglePackFormat(preset.id)}
-                          className="w-3.5 h-3.5 accent-brand-600 rounded"
+                          className="w-3.5 h-3.5 accent-emerald-500 rounded"
                         />
                         <span className="text-xs font-medium">{preset.name}</span>
                       </div>
@@ -325,7 +325,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
               <button
                 type="button"
                 onClick={handleGeneratePack}
-                className="w-full py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors shadow-lg shadow-brand-600/20"
+                className="w-full py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold transition-colors shadow-lg"
               >
                 Generate {selectedPackIds.length} Artboard{selectedPackIds.length === 1 ? '' : 's'}
               </button>
