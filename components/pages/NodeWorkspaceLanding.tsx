@@ -22,7 +22,7 @@ export const NodeWorkspaceLanding: React.FC = () => {
   }, []);
 
   const handleStart = () => {
-    navigate('/auth?mode=signup&redirect=/editor');
+    navigate('/editor?tool=assistant');
   };
 
   return (
