@@ -1,6 +1,7 @@
 import { CanvasSize, Artboard, Project } from '../types';
 import { SPOTLIGHT_2027_TEMPLATES } from './spotlight2027Templates';
 import { NEW_YEAR_2027_TEMPLATES } from './newYear2027Templates';
+import { NEW_YEAR_2027_COLLECTION_TEMPLATES } from './newYear2027CollectionTemplates';
 import { ANTI_SLOP_2027_TEMPLATES } from './antiSlop2027Templates';
 import { ALBUM_ART_TEMPLATES_2027 } from './albumArtTemplates2027';
 import { MASTERPIECE_TEMPLATES } from './masterpieceTemplates';
@@ -60,6 +61,7 @@ export interface StarterTemplate {
  *   with clean typographic hierarchy, verified zero text overlaps, and zero clipart placeholders.
  */
 export const STARTER_TEMPLATES: StarterTemplate[] = [
+  ...NEW_YEAR_2027_COLLECTION_TEMPLATES,
   ...NEW_YEAR_2027_TEMPLATES,
   ...SPOTLIGHT_2027_TEMPLATES,
   ...ANTI_SLOP_2027_TEMPLATES,

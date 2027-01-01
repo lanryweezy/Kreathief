@@ -16,6 +16,7 @@ import { CHURCH_ATMOSPHERE_OVERLAY_PACKS } from './churchAtmospherePack';
 import { STAGE_ATMOSPHERE_OVERLAY_PACKS } from './stageAtmosphereOverlaysPack';
 import { STUDIO_VECTOR_SYSTEMS_2027_PACKS } from './studioVectorSystems2027';
 import { NEW_YEAR_2027_VECTOR_PACKS } from './newYear2027VectorPack';
+import { NEW_YEAR_2027_COLLECTION_VECTORS } from './newYear2027CollectionVectors';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -1798,6 +1799,7 @@ const withExpandedItems = (pack: PremiumGraphicPack): PremiumGraphicPack => {
 };
 
 export const CORE_VECTOR_GRAPHIC_PACKS: PremiumGraphicPack[] = [
+  ...NEW_YEAR_2027_COLLECTION_VECTORS,
   ...NEW_YEAR_2027_VECTOR_PACKS,
   ...STUDIO_VECTOR_SYSTEMS_2027_PACKS,
   ...CHURCH_ATMOSPHERE_OVERLAY_PACKS,

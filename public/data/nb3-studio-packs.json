@@ -1,6 +1,2628 @@
 {
-  "version": 15,
+  "version": 18,
   "packs": [
+    {
+      "id": "nb3-2027-global-avantgarde",
+      "title": "40 Global Avant-Garde 2027 Typography Cutouts",
+      "subtitle": "40 radically varied world-design 2027 lockups: stacked 20/27, mixed-style collages, vertical totems, diagonal cascades, Sumi-e, Lagos Danfo, Chicha, Kufic, Bauhaus, Adire & experimental craft",
+      "badge": "GLOBAL 27",
+      "accentColor": "#EF4444",
+      "items": [
+        {
+          "id": "nb3-27-g27-01-bauhaus-primary-stack",
+          "name": "20/27 Bauhaus Primary Colorblock Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-01-bauhaus-primary-stack.webp",
+          "keywords": [
+            "2027",
+            "bauhaus",
+            "blue",
+            "creative",
+            "cutout",
+            "geometric",
+            "germany",
+            "global",
+            "lettering",
+            "new-year",
+            "primary",
+            "red",
+            "stacked",
+            "typography",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-02-tokyo-sumie-brush-stack",
+          "name": "20/27 Tokyo Sumi-e Ink Brush Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-02-tokyo-sumie-brush-stack.webp",
+          "keywords": [
+            "2027",
+            "brush",
+            "calligraphy",
+            "creative",
+            "cutout",
+            "global",
+            "hanko",
+            "ink",
+            "japan",
+            "lettering",
+            "new-year",
+            "stacked",
+            "sumie",
+            "tokyo",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-03-peru-chicha-fiesta-stack",
+          "name": "20/27 Lima Chicha Psychedelic Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-03-peru-chicha-fiesta-stack.webp",
+          "keywords": [
+            "2027",
+            "chicha",
+            "colorful",
+            "creative",
+            "cutout",
+            "fiesta",
+            "global",
+            "latin",
+            "lettering",
+            "new-year",
+            "peru",
+            "psychedelic",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-04-maghreb-kufic-maze-stack",
+          "name": "20/27 Square Kufic Geometric Maze Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-04-maghreb-kufic-maze-stack.webp",
+          "keywords": [
+            "2027",
+            "arabic",
+            "creative",
+            "cutout",
+            "geometric",
+            "global",
+            "gold",
+            "kufic",
+            "lettering",
+            "maze",
+            "new-year",
+            "stacked",
+            "typography",
+            "ultramarine"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-05-swiss-kinetic-sliced-stack",
+          "name": "20/27 Zurich Kinetic Sliced Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-05-swiss-kinetic-sliced-stack.webp",
+          "keywords": [
+            "2027",
+            "blue",
+            "brutalist",
+            "creative",
+            "cutout",
+            "global",
+            "kinetic",
+            "lettering",
+            "new-year",
+            "red",
+            "sliced",
+            "stacked",
+            "swiss",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-06-lagos-danfo-signwriter-stack",
+          "name": "20/27 Lagos Danfo Signwriter Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-06-lagos-danfo-signwriter-stack.webp",
+          "keywords": [
+            "2027",
+            "african",
+            "creative",
+            "cutout",
+            "danfo",
+            "global",
+            "lagos",
+            "lettering",
+            "new-year",
+            "nigeria",
+            "signpainting",
+            "stacked",
+            "typography",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-07-seoul-hangul-modular-stack",
+          "name": "20/27 Seoul Modular Block Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-07-seoul-hangul-modular-stack.webp",
+          "keywords": [
+            "2027",
+            "coral",
+            "creative",
+            "cutout",
+            "global",
+            "hangul",
+            "korea",
+            "lettering",
+            "mint",
+            "modular",
+            "new-year",
+            "seoul",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-08-frisco-68-psychedelic-stack",
+          "name": "20/27 1968 Psychedelic Liquid Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-08-frisco-68-psychedelic-stack.webp",
+          "keywords": [
+            "2027",
+            "60s",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "liquid",
+            "magenta",
+            "new-year",
+            "orange",
+            "psychedelic",
+            "retro",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-09-mumbai-truckart-ornate-stack",
+          "name": "20/27 Mumbai Truck-Art 3D Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-09-mumbai-truckart-ornate-stack.webp",
+          "keywords": [
+            "2027",
+            "colorful",
+            "creative",
+            "cutout",
+            "global",
+            "hand-painted",
+            "india",
+            "lettering",
+            "new-year",
+            "ornate",
+            "stacked",
+            "truck-art",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-10-paris-didone-interlock-stack",
+          "name": "20/27 Paris Vogue Interlocking Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-10-paris-didone-interlock-stack.webp",
+          "keywords": [
+            "2027",
+            "creative",
+            "crimson",
+            "cutout",
+            "didone",
+            "editorial",
+            "global",
+            "lettering",
+            "new-year",
+            "paris",
+            "serif",
+            "stacked",
+            "typography",
+            "vogue"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-11-brazil-tropicalia-collage-stack",
+          "name": "20/27 Brazil Tropic\u00e1lia Cut-Paper Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-11-brazil-tropicalia-collage-stack.webp",
+          "keywords": [
+            "2027",
+            "brazil",
+            "collage",
+            "colorful",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "new-year",
+            "paper",
+            "stacked",
+            "tropicalia",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-12-escher-isometric-staircase",
+          "name": "20/27 Escher Isometric Staircase Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-12-escher-isometric-staircase.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "architectural",
+            "creative",
+            "cutout",
+            "escher",
+            "global",
+            "isometric",
+            "lettering",
+            "new-year",
+            "optical",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-13-paula-scher-mixed-chaos",
+          "name": "2027 Mixed-Scale Kinetic Theater Collage",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-13-paula-scher-mixed-chaos.webp",
+          "keywords": [
+            "2027",
+            "blue",
+            "creative",
+            "cutout",
+            "global",
+            "kinetic",
+            "lettering",
+            "mixed-style",
+            "new-year",
+            "red",
+            "theater",
+            "typography",
+            "woodtype",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-14-london-punk-zine-ransom",
+          "name": "20/27 London Punk Zine Mixed-Medium",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-14-london-punk-zine-ransom.webp",
+          "keywords": [
+            "2027",
+            "chrome",
+            "collage",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "mixed-style",
+            "new-year",
+            "punk",
+            "ransom",
+            "stacked",
+            "typography",
+            "zine"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-15-milan-memphis-80s-clash",
+          "name": "20/27 Milan Memphis 80s Pattern Clash",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-15-milan-memphis-80s-clash.webp",
+          "keywords": [
+            "2027",
+            "80s",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "memphis",
+            "milan",
+            "new-year",
+            "patterns",
+            "stacked",
+            "terrazzo",
+            "typography",
+            "zebra"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-16-global-4typeface-mashup",
+          "name": "20/27 Four-Typeface Radical Mashup",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-16-global-4typeface-mashup.webp",
+          "keywords": [
+            "2027",
+            "blackletter",
+            "brutalist",
+            "calligraphy",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "mixed-style",
+            "new-year",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-17-chrome-oilpastel-clash",
+          "name": "20/27 Liquid Chrome + Oil Pastel Clash",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-17-chrome-oilpastel-clash.webp",
+          "keywords": [
+            "2027",
+            "analog-digital",
+            "chrome",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "mixed-style",
+            "new-year",
+            "oil-pastel",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-18-risograph-woodtype-overprint",
+          "name": "20/27 Risograph 3-Ink Woodtype Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-18-risograph-woodtype-overprint.webp",
+          "keywords": [
+            "2027",
+            "anti-slop",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "new-year",
+            "overprint",
+            "print",
+            "risograph",
+            "stacked",
+            "typography",
+            "woodtype"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-19-barcelona-gaudi-mosaic",
+          "name": "20/27 Gaud\u00ed Trencad\u00eds Ceramic Mosaic",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-19-barcelona-gaudi-mosaic.webp",
+          "keywords": [
+            "2027",
+            "barcelona",
+            "ceramic",
+            "colorful",
+            "creative",
+            "cutout",
+            "gaudi",
+            "global",
+            "lettering",
+            "mosaic",
+            "new-year",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-20-harajuku-mixed-material-pop",
+          "name": "20/27 Harajuku Mixed-Material Pop Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-20-harajuku-mixed-material-pop.webp",
+          "keywords": [
+            "2027",
+            "checkerboard",
+            "creative",
+            "cutout",
+            "global",
+            "harajuku",
+            "jelly",
+            "lettering",
+            "new-year",
+            "pixel",
+            "stacked",
+            "tokyo",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-21-tokyo-vertical-totem",
+          "name": "2/0/2/7 Tokyo Vertical Spine Totem",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-21-tokyo-vertical-totem.webp",
+          "keywords": [
+            "2027",
+            "column",
+            "condensed",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "mecha",
+            "new-year",
+            "tokyo",
+            "totem",
+            "typography",
+            "vertical"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-22-diagonal-kinetic-cascade",
+          "name": "2027 Ascending Diagonal Speed Cascade",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-22-diagonal-kinetic-cascade.webp",
+          "keywords": [
+            "2027",
+            "cascade",
+            "creative",
+            "cutout",
+            "diagonal",
+            "global",
+            "kinetic",
+            "lettering",
+            "new-year",
+            "racing",
+            "slanted",
+            "staircase",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-23-continuous-silk-ribbon-script",
+          "name": "2027 Continuous Single-Stroke Silk Ribbon",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-23-continuous-silk-ribbon-script.webp",
+          "keywords": [
+            "2027",
+            "calligraphy",
+            "continuous",
+            "creative",
+            "crimson",
+            "cutout",
+            "global",
+            "gold",
+            "lettering",
+            "new-year",
+            "ribbon",
+            "script",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-24-nested-monumental-zero",
+          "name": "2027 Nested Inside Giant Zero Emblem",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-24-nested-monumental-zero.webp",
+          "keywords": [
+            "2027",
+            "cobalt",
+            "creative",
+            "cutout",
+            "emblem",
+            "global",
+            "gold",
+            "lettering",
+            "nested",
+            "new-year",
+            "red",
+            "ring",
+            "typography",
+            "zero"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-25-rollercoaster-wave-brush",
+          "name": "2027 Bouncing S-Wave Brush Script",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-25-rollercoaster-wave-brush.webp",
+          "keywords": [
+            "2027",
+            "brush",
+            "colorful",
+            "creative",
+            "curved",
+            "cutout",
+            "global",
+            "lettering",
+            "new-year",
+            "retro",
+            "script",
+            "typography",
+            "wave"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-26-gothic-blackletter-crest",
+          "name": "20/27 Dark-Luxury Gothic Blackletter Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-26-gothic-blackletter-crest.webp",
+          "keywords": [
+            "2027",
+            "blackletter",
+            "creative",
+            "crimson",
+            "cutout",
+            "global",
+            "gothic",
+            "lettering",
+            "medieval",
+            "new-year",
+            "silver",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-27-continuous-bent-copper-pipe",
+          "name": "20/27 Bent Copper & Cobalt Tube Sculpture",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-27-continuous-bent-copper-pipe.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "continuous",
+            "copper",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "new-year",
+            "pipe",
+            "stacked",
+            "typography",
+            "wire"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-28-worms-eye-brutalist-monolith",
+          "name": "20/27 Worm's-Eye Brutalist Monolith",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-28-worms-eye-brutalist-monolith.webp",
+          "keywords": [
+            "2027",
+            "architectural",
+            "brutalist",
+            "concrete",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "new-year",
+            "perspective",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-29-japanese-origami-paperfold",
+          "name": "20/27 Japanese Origami Paper-Fold Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-29-japanese-origami-paperfold.webp",
+          "keywords": [
+            "2027",
+            "creative",
+            "cutout",
+            "folded",
+            "geometric",
+            "global",
+            "japan",
+            "lettering",
+            "new-year",
+            "origami",
+            "paper",
+            "stacked",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-30-nyc-wildstyle-stacked-throwup",
+          "name": "20/27 NYC Wildstyle Stacked Graffiti",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-30-nyc-wildstyle-stacked-throwup.webp",
+          "keywords": [
+            "2027",
+            "arrows",
+            "creative",
+            "cutout",
+            "global",
+            "graffiti",
+            "lettering",
+            "new-year",
+            "stacked",
+            "streetwear",
+            "typography",
+            "wildstyle"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-31-artdeco-skyscraper-monogram",
+          "name": "20/27 Art Deco Skyscraper Tall Monogram",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-31-artdeco-skyscraper-monogram.webp",
+          "keywords": [
+            "2027",
+            "art-deco",
+            "creative",
+            "cutout",
+            "emerald",
+            "global",
+            "gold",
+            "lettering",
+            "monogram",
+            "new-year",
+            "skyscraper",
+            "tall",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-32-opart-kinetic-echo-trail",
+          "name": "20/27 Op-Art Concentric Echo-Trail Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-32-opart-kinetic-echo-trail.webp",
+          "keywords": [
+            "2027",
+            "creative",
+            "cutout",
+            "echo",
+            "global",
+            "kinetic",
+            "lettering",
+            "new-year",
+            "op-art",
+            "poster",
+            "stacked",
+            "trails",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-33-east-asian-cinnabar-seal",
+          "name": "20/27 Carved Cinnabar Stone Seal Stamp",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-33-east-asian-cinnabar-seal.webp",
+          "keywords": [
+            "2027",
+            "asian",
+            "calligraphy",
+            "cinnabar",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "new-year",
+            "red",
+            "seal",
+            "stacked",
+            "stamp",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-34-y2k-chrome-cybersigil-stack",
+          "name": "20/27 Y2K Symmetrical Chrome Cybersigil",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-34-y2k-chrome-cybersigil-stack.webp",
+          "keywords": [
+            "2027",
+            "chrome",
+            "creative",
+            "cutout",
+            "cybersigil",
+            "global",
+            "lettering",
+            "new-year",
+            "stacked",
+            "symmetrical",
+            "tribal",
+            "typography",
+            "y2k"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-35-yoruba-adire-indigo-stack",
+          "name": "20/27 Yoruba Adire Indigo & Brass Stack",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-35-yoruba-adire-indigo-stack.webp",
+          "keywords": [
+            "2027",
+            "adire",
+            "africa",
+            "brass",
+            "creative",
+            "cutout",
+            "global",
+            "indigo",
+            "lagos",
+            "lettering",
+            "new-year",
+            "stacked",
+            "typography",
+            "yoruba"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-36-twisted-modeling-balloons",
+          "name": "20/27 Twisted Carnival Modeling Balloons",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-36-twisted-modeling-balloons.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "balloon",
+            "colorful",
+            "creative",
+            "cutout",
+            "global",
+            "lettering",
+            "new-year",
+            "playful",
+            "stacked",
+            "twisted",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-37-impasto-oil-paint-knife",
+          "name": "20/27 Impasto Palette-Knife Oil Paint",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-37-impasto-oil-paint-knife.webp",
+          "keywords": [
+            "2027",
+            "brush",
+            "creative",
+            "cutout",
+            "fine-art",
+            "global",
+            "impasto",
+            "lettering",
+            "new-year",
+            "oil-paint",
+            "stacked",
+            "textured",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-38-shibuya-arcade-stagger-sign",
+          "name": "20/27 Shibuya Staggered Arcade Sign",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-38-shibuya-arcade-stagger-sign.webp",
+          "keywords": [
+            "2027",
+            "arcade",
+            "creative",
+            "cutout",
+            "cyan",
+            "global",
+            "lettering",
+            "magenta",
+            "new-year",
+            "shibuya",
+            "staggered",
+            "tokyo",
+            "typography",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-39-art-nouveau-stained-glass",
+          "name": "20/27 Art Nouveau Stained-Glass Arch",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-39-art-nouveau-stained-glass.webp",
+          "keywords": [
+            "2027",
+            "arch",
+            "art-nouveau",
+            "creative",
+            "cutout",
+            "global",
+            "jewel",
+            "lettering",
+            "mucha",
+            "new-year",
+            "stacked",
+            "stained-glass",
+            "typography"
+          ]
+        },
+        {
+          "id": "nb3-27-g27-40-crimson-slab-vs-liquid-chrome",
+          "name": "20/27 Brutalist Crimson vs Liquid Chrome",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-g27-40-crimson-slab-vs-liquid-chrome.webp",
+          "keywords": [
+            "2027",
+            "brutalist",
+            "contrast",
+            "creative",
+            "crimson",
+            "cutout",
+            "global",
+            "lettering",
+            "liquid-chrome",
+            "melting",
+            "new-year",
+            "stacked",
+            "typography"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nb3-newyear-2027-collection",
+      "title": "New Year 2027 Production Collection (50)",
+      "subtitle": "50 studio 3D cutouts: 2027 numerals, HNY lettering, mascots, celestial, fireworks, balloons, luxury objects, ribbons, futuristic & experimental",
+      "badge": "2027 PRO",
+      "accentColor": "#2563EB",
+      "items": [
+        {
+          "id": "nb3-27-col-01-electric-yellow-2027",
+          "name": "Electric Yellow 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-01-electric-yellow-2027.webp",
+          "keywords": ["2027", "3d", "cutout", "electric", "new-year", "nye", "sticker", "typography", "yellow"]
+        },
+        {
+          "id": "nb3-27-col-02-liquid-chrome-2027",
+          "name": "Liquid Chrome 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-02-liquid-chrome-2027.webp",
+          "keywords": ["2027", "3d", "chrome", "cutout", "liquid", "metal", "new-year", "nye", "silver"]
+        },
+        {
+          "id": "nb3-27-col-03-royal-gold-2027",
+          "name": "Royal Gold 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-03-royal-gold-2027.webp",
+          "keywords": ["2027", "24k", "3d", "cutout", "gold", "luxury", "new-year", "nye", "royal"]
+        },
+        {
+          "id": "nb3-27-col-04-crystal-glass-2027",
+          "name": "Crystal Glass 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-04-crystal-glass-2027.webp",
+          "keywords": ["2027", "3d", "blue", "crystal", "cutout", "glass", "new-year", "nye", "optical"]
+        },
+        {
+          "id": "nb3-27-col-05-inflatable-2027",
+          "name": "Inflatable 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-05-inflatable-2027.webp",
+          "keywords": ["2027", "3d", "balloon", "colorful", "cutout", "foil", "inflatable", "new-year", "nye"]
+        },
+        {
+          "id": "nb3-27-col-06-holographic-2027",
+          "name": "Holographic 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-06-holographic-2027.webp",
+          "keywords": ["2027", "3d", "cutout", "futuristic", "holographic", "iridescent", "new-year", "nye"]
+        },
+        {
+          "id": "nb3-27-col-07-melting-dimensional-2027",
+          "name": "Melting Dimensional 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-07-melting-dimensional-2027.webp",
+          "keywords": ["2027", "3d", "cutout", "liquid", "melting", "new-year", "nye", "orange", "red", "sculpture"]
+        },
+        {
+          "id": "nb3-27-col-08-soft-sculpture-2027",
+          "name": "Soft Sculpture 2027",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-08-soft-sculpture-2027.webp",
+          "keywords": ["2027", "3d", "blue", "cutout", "fabric", "new-year", "nye", "plush", "soft", "white"]
+        },
+        {
+          "id": "nb3-27-col-09-hny-bubble-lettering",
+          "name": "Happy New Year Bubble Lettering",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-09-hny-bubble-lettering.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "bubble",
+            "cobalt",
+            "cutout",
+            "happy-new-year",
+            "lettering",
+            "new-year",
+            "nye",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-col-10-hny-chrome-lettering",
+          "name": "Happy New Year Chrome Lettering",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-10-hny-chrome-lettering.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "chrome",
+            "cutout",
+            "futuristic",
+            "happy-new-year",
+            "lettering",
+            "metallic",
+            "new-year",
+            "nye"
+          ]
+        },
+        {
+          "id": "nb3-27-col-11-hny-graffiti-lettering",
+          "name": "Happy New Year Graffiti Lettering",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-11-hny-graffiti-lettering.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "graffiti",
+            "happy-new-year",
+            "lettering",
+            "new-year",
+            "nye",
+            "sticker",
+            "streetwear"
+          ]
+        },
+        {
+          "id": "nb3-27-col-12-hny-gold-foil-lettering",
+          "name": "Happy New Year Gold Foil Lettering",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-12-hny-gold-foil-lettering.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "foil",
+            "gold",
+            "happy-new-year",
+            "lettering",
+            "luxury",
+            "new-year",
+            "nye"
+          ]
+        },
+        {
+          "id": "nb3-27-col-13-hny-neon-lettering",
+          "name": "Happy New Year Neon Lettering",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-13-hny-neon-lettering.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "glow",
+            "happy-new-year",
+            "lettering",
+            "neon",
+            "new-year",
+            "nightlife",
+            "nye"
+          ]
+        },
+        {
+          "id": "nb3-27-col-14-hny-playful-lettering",
+          "name": "Happy New Year Playful Lettering",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-14-hny-playful-lettering.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cartoon",
+            "colorful",
+            "cutout",
+            "happy-new-year",
+            "lettering",
+            "new-year",
+            "nye",
+            "playful"
+          ]
+        },
+        {
+          "id": "nb3-27-col-15-the-iconic-smiley",
+          "name": "The Iconic Smiley",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-15-the-iconic-smiley.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "character",
+            "cutout",
+            "face",
+            "happy",
+            "mascot",
+            "new-year",
+            "nye",
+            "smiley",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-col-16-star-character",
+          "name": "Star Character",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-16-star-character.webp",
+          "keywords": ["2027", "3d", "blue", "character", "cute", "cutout", "mascot", "new-year", "nye", "star"]
+        },
+        {
+          "id": "nb3-27-col-17-happy-sun",
+          "name": "Happy Sun",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-17-happy-sun.webp",
+          "keywords": ["2027", "3d", "character", "cutout", "happy", "mascot", "new-year", "nye", "sun", "yellow"]
+        },
+        {
+          "id": "nb3-27-col-18-shooting-star",
+          "name": "Shooting Star Character",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-18-shooting-star.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "blue",
+            "character",
+            "cutout",
+            "mascot",
+            "new-year",
+            "nye",
+            "shooting-star",
+            "silver"
+          ]
+        },
+        {
+          "id": "nb3-27-col-19-celebration-cloud",
+          "name": "Celebration Cloud",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-19-celebration-cloud.webp",
+          "keywords": ["2027", "3d", "character", "cloud", "cutout", "happy", "mascot", "new-year", "nye", "white"]
+        },
+        {
+          "id": "nb3-27-col-20-lucky-2027-character",
+          "name": "Lucky 2027 Clover Character",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-20-lucky-2027-character.webp",
+          "keywords": ["2027", "3d", "character", "clover", "cutout", "green", "lucky", "mascot", "new-year", "nye"]
+        },
+        {
+          "id": "nb3-27-col-21-inflatable-five-point-star",
+          "name": "Inflatable Five-Point Star",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-21-inflatable-five-point-star.webp",
+          "keywords": ["2027", "3d", "balloon", "blue", "cobalt", "cutout", "inflatable", "new-year", "nye", "star"]
+        },
+        {
+          "id": "nb3-27-col-22-golden-shooting-star",
+          "name": "Golden Shooting Star",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-22-golden-shooting-star.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "celestial",
+            "comet",
+            "cutout",
+            "gold",
+            "new-year",
+            "nye",
+            "shooting-star",
+            "sparkle"
+          ]
+        },
+        {
+          "id": "nb3-27-col-23-crystal-star",
+          "name": "Crystal Star",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-23-crystal-star.webp",
+          "keywords": ["2027", "3d", "celestial", "crystal", "cutout", "faceted", "glass", "new-year", "nye", "star"]
+        },
+        {
+          "id": "nb3-27-col-24-liquid-chrome-starburst",
+          "name": "Liquid Chrome Starburst",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-24-liquid-chrome-starburst.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "chrome",
+            "cutout",
+            "futuristic",
+            "liquid",
+            "new-year",
+            "nye",
+            "silver",
+            "starburst"
+          ]
+        },
+        {
+          "id": "nb3-27-col-25-floating-celestial-moon",
+          "name": "Floating Celestial Moon",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-25-floating-celestial-moon.webp",
+          "keywords": ["2027", "3d", "blue", "celestial", "crescent", "cutout", "moon", "new-year", "nye", "silver"]
+        },
+        {
+          "id": "nb3-27-col-26-golden-fireworks-explosion",
+          "name": "Golden Fireworks Explosion",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-26-golden-fireworks-explosion.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "explosion",
+            "fireworks",
+            "gold",
+            "midnight",
+            "new-year",
+            "nye",
+            "sparks"
+          ]
+        },
+        {
+          "id": "nb3-27-col-27-electric-blue-fireworks",
+          "name": "Electric-Blue Fireworks",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-27-electric-blue-fireworks.webp",
+          "keywords": ["2027", "3d", "blue", "cutout", "cyan", "explosion", "fireworks", "new-year", "nye", "sparks"]
+        },
+        {
+          "id": "nb3-27-col-28-celebration-confetti-explosion",
+          "name": "Celebration Confetti Explosion",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-28-celebration-confetti-explosion.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "confetti",
+            "cutout",
+            "explosion",
+            "metallic",
+            "new-year",
+            "nye",
+            "party",
+            "ribbons"
+          ]
+        },
+        {
+          "id": "nb3-27-col-29-premium-party-popper",
+          "name": "Premium Party Popper",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-29-premium-party-popper.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "blue",
+            "celebration",
+            "confetti",
+            "cutout",
+            "gold",
+            "new-year",
+            "nye",
+            "party-popper"
+          ]
+        },
+        {
+          "id": "nb3-27-col-30-firework-fountain-sculpture",
+          "name": "Firework Fountain Sculpture",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-30-firework-fountain-sculpture.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "celebration",
+            "cutout",
+            "fireworks",
+            "fountain",
+            "gold",
+            "new-year",
+            "nye",
+            "sparks"
+          ]
+        },
+        {
+          "id": "nb3-27-col-31-metallic-2027-balloons",
+          "name": "Metallic 2027 Balloons",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-31-metallic-2027-balloons.webp",
+          "keywords": ["2027", "3d", "balloons", "cutout", "foil", "gold", "metallic", "new-year", "nye", "silver"]
+        },
+        {
+          "id": "nb3-27-col-32-floating-heart-balloon",
+          "name": "Floating Heart Balloon",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-32-floating-heart-balloon.webp",
+          "keywords": ["2027", "3d", "balloon", "celebration", "cutout", "foil", "heart", "new-year", "nye", "red"]
+        },
+        {
+          "id": "nb3-27-col-33-chrome-balloon-cluster",
+          "name": "Chrome Balloon Cluster",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-33-chrome-balloon-cluster.webp",
+          "keywords": ["2027", "3d", "balloons", "blue", "chrome", "cluster", "cutout", "new-year", "nye", "silver"]
+        },
+        {
+          "id": "nb3-27-col-34-star-shaped-balloon-collection",
+          "name": "Star-Shaped Balloon Collection",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-34-star-shaped-balloon-collection.webp",
+          "keywords": ["2027", "3d", "balloons", "blue", "cutout", "new-year", "nye", "silver", "stars", "yellow"]
+        },
+        {
+          "id": "nb3-27-col-35-golden-champagne-bottle-sculpture",
+          "name": "Golden Champagne Bottle Sculpture",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-35-golden-champagne-bottle-sculpture.webp",
+          "keywords": ["2027", "3d", "bottle", "champagne", "cutout", "gala", "gold", "luxury", "new-year", "nye"]
+        },
+        {
+          "id": "nb3-27-col-36-floating-champagne-glasses",
+          "name": "Floating Champagne Glasses",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-36-floating-champagne-glasses.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "champagne",
+            "coupe",
+            "crystal",
+            "cutout",
+            "glasses",
+            "luxury",
+            "new-year",
+            "nye",
+            "toast"
+          ]
+        },
+        {
+          "id": "nb3-27-col-37-golden-clock-at-midnight",
+          "name": "Golden Clock at Midnight",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-37-golden-clock-at-midnight.webp",
+          "keywords": [
+            "12:00",
+            "2027",
+            "3d",
+            "clock",
+            "countdown",
+            "cutout",
+            "gold",
+            "luxury",
+            "midnight",
+            "new-year",
+            "nye"
+          ]
+        },
+        {
+          "id": "nb3-27-col-38-liquid-gold-ribbon",
+          "name": "Liquid Gold Ribbon",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-38-liquid-gold-ribbon.webp",
+          "keywords": ["2027", "3d", "cutout", "decoration", "gold", "liquid", "luxury", "new-year", "nye", "ribbon"]
+        },
+        {
+          "id": "nb3-27-col-39-electric-blue-celebration-bow",
+          "name": "Electric-Blue Celebration Bow",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-39-electric-blue-celebration-bow.webp",
+          "keywords": ["2027", "3d", "blue", "bow", "celebration", "cutout", "new-year", "nye", "ribbon", "satin"]
+        },
+        {
+          "id": "nb3-27-col-40-silver-star-garland",
+          "name": "Silver Star Garland",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-40-silver-star-garland.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "celebration",
+            "cutout",
+            "decoration",
+            "garland",
+            "new-year",
+            "nye",
+            "silver",
+            "stars"
+          ]
+        },
+        {
+          "id": "nb3-27-col-41-golden-ornamental-frame",
+          "name": "Golden Ornamental Frame",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-41-golden-ornamental-frame.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "border",
+            "cutout",
+            "frame",
+            "gold",
+            "hollow",
+            "luxury",
+            "new-year",
+            "nye",
+            "ornamental"
+          ]
+        },
+        {
+          "id": "nb3-27-col-42-holographic-portal-ring",
+          "name": "Holographic Portal Ring",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-42-holographic-portal-ring.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "futuristic",
+            "hollow",
+            "holographic",
+            "new-year",
+            "nye",
+            "portal",
+            "ring"
+          ]
+        },
+        {
+          "id": "nb3-27-col-43-digital-countdown-cube",
+          "name": "Digital Countdown Cube",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-43-digital-countdown-cube.webp",
+          "keywords": ["2027", "3d", "countdown", "cube", "cutout", "digital", "futuristic", "glass", "new-year", "nye"]
+        },
+        {
+          "id": "nb3-27-col-44-liquid-chrome-sculpture",
+          "name": "Liquid Chrome Sculpture",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-44-liquid-chrome-sculpture.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "abstract",
+            "chrome",
+            "cutout",
+            "futuristic",
+            "liquid",
+            "new-year",
+            "nye",
+            "sculpture"
+          ]
+        },
+        {
+          "id": "nb3-27-col-45-futuristic-celebration-trophy",
+          "name": "Futuristic Celebration Trophy",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-45-futuristic-celebration-trophy.webp",
+          "keywords": ["2027", "3d", "award", "blue", "cutout", "futuristic", "new-year", "nye", "silver", "trophy"]
+        },
+        {
+          "id": "nb3-27-col-46-smiley-flower",
+          "name": "Smiley Flower",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-46-smiley-flower.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "blue",
+            "cutout",
+            "experimental",
+            "flower",
+            "new-year",
+            "nye",
+            "playful",
+            "smiley",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-col-47-melting-clock-sculpture",
+          "name": "Melting Clock Sculpture",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-47-melting-clock-sculpture.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "clock",
+            "cutout",
+            "experimental",
+            "gold",
+            "melting",
+            "new-year",
+            "nye",
+            "silver",
+            "surreal"
+          ]
+        },
+        {
+          "id": "nb3-27-col-48-2027-sneaker-sculpture",
+          "name": "2027 Sneaker Sculpture",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-48-2027-sneaker-sculpture.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "blue",
+            "cutout",
+            "experimental",
+            "new-year",
+            "nye",
+            "sneaker",
+            "streetwear",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-col-49-cosmic-eye",
+          "name": "Cosmic Eye",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-49-cosmic-eye.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "blue",
+            "cosmic",
+            "cutout",
+            "experimental",
+            "eye",
+            "new-year",
+            "nye",
+            "silver",
+            "surreal"
+          ]
+        },
+        {
+          "id": "nb3-27-col-50-new-beginnings-butterfly",
+          "name": "New Beginnings Butterfly",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-col-50-new-beginnings-butterfly.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "butterfly",
+            "cutout",
+            "experimental",
+            "holographic",
+            "new-beginnings",
+            "new-year",
+            "nye",
+            "wings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nb3-2027-typography-styles",
+      "title": "50 Pure 2027 Typography Cutouts",
+      "subtitle": "50 clean 2027-only numerals across chrome, gold, ice, balloon, plush, concrete, graffiti, neon, riso, Bauhaus, Ankara & Gothic \u2014 zero props or sparkles",
+      "badge": "2027 TYPE",
+      "accentColor": "#38BDF8",
+      "items": [
+        {
+          "id": "nb3-27-t27-liquid-mercury-chrome",
+          "name": "2027 Liquid Mercury Chrome",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-liquid-mercury-chrome.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "chrome",
+            "cutout",
+            "lettering",
+            "liquid",
+            "metal",
+            "metallic",
+            "new-year",
+            "numbers",
+            "numerals",
+            "silver",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-brushed-24k-gold-deco",
+          "name": "2027 Art Deco 24K Brushed Gold",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-brushed-24k-gold-deco.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "art-deco",
+            "beveled",
+            "cutout",
+            "gold",
+            "lettering",
+            "luxury",
+            "metal",
+            "new-year",
+            "numbers",
+            "numerals",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-molten-copper-bronze",
+          "name": "2027 Molten Copper & Bronze",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-molten-copper-bronze.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "bronze",
+            "copper",
+            "cutout",
+            "forged",
+            "lettering",
+            "metal",
+            "new-year",
+            "numbers",
+            "numerals",
+            "typography",
+            "warm",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-cyber-titanium-bevel",
+          "name": "2027 Milled Gunmetal Titanium",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-cyber-titanium-bevel.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "dark",
+            "gunmetal",
+            "industrial",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "steel",
+            "titanium",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-frosted-dichroic-glass",
+          "name": "2027 Frosted Dichroic Glass",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-frosted-dichroic-glass.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "dichroic",
+            "glass",
+            "holographic",
+            "iridescent",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "prism",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-clear-carved-ice",
+          "name": "2027 Carved Glacial Ice",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-clear-carved-ice.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "clear",
+            "crystal",
+            "cutout",
+            "frozen",
+            "ice",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "typography",
+            "winter",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-opal-pearl-sculpture",
+          "name": "2027 Milky Pearl Opal",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-opal-pearl-sculpture.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "gemstone",
+            "lettering",
+            "luxury",
+            "new-year",
+            "numbers",
+            "numerals",
+            "opal",
+            "pearl",
+            "typography",
+            "white",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-emerald-faceted-crystal",
+          "name": "2027 Faceted Emerald Crystal",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-emerald-faceted-crystal.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "crystal",
+            "cutout",
+            "emerald",
+            "gem",
+            "green",
+            "lettering",
+            "luxury",
+            "new-year",
+            "numbers",
+            "numerals",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-gold-mylar-balloon",
+          "name": "2027 Gold Mylar Foil Balloon",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-gold-mylar-balloon.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "balloon",
+            "cutout",
+            "foil",
+            "gold",
+            "inflated",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "party",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-cobalt-puffy-vinyl",
+          "name": "2027 Electric Cobalt Puffy Vinyl",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-cobalt-puffy-vinyl.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "blue",
+            "cobalt",
+            "cutout",
+            "inflated",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "puffy",
+            "typography",
+            "vinyl",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-canary-yellow-balloon-outline",
+          "name": "2027 Pop Yellow & Cobalt Outline",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-canary-yellow-balloon-outline.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cobalt",
+            "comic",
+            "cutout",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "outline",
+            "pop",
+            "puffy",
+            "typography",
+            "year",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-bubblegum-gloss-latex",
+          "name": "2027 Glossy Hot-Pink Bubble",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-bubblegum-gloss-latex.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "bubble",
+            "cutout",
+            "glossy",
+            "inflated",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "pink",
+            "pop",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-orange-plush-fur",
+          "name": "2027 Tangerine Plush Faux Fur",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-orange-plush-fur.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "fluffy",
+            "fur",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "orange",
+            "plush",
+            "tactile",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-denim-stitched-patch",
+          "name": "2027 Raw Selvedge Denim",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-denim-stitched-patch.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "cutout",
+            "denim",
+            "fabric",
+            "jeans",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "stitched",
+            "streetwear",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-varsity-chenille-yellow-blue",
+          "name": "2027 Varsity Chenille Fleece",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-varsity-chenille-yellow-blue.webp",
+          "keywords": [
+            "2027",
+            "blue",
+            "chenille",
+            "cutout",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "patch",
+            "streetwear",
+            "typography",
+            "varsity",
+            "year",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-quilted-crimson-leather",
+          "name": "2027 Crimson Quilted Leather",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-quilted-crimson-leather.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "crimson",
+            "cutout",
+            "leather",
+            "lettering",
+            "luxury",
+            "new-year",
+            "numbers",
+            "numerals",
+            "puffer",
+            "quilted",
+            "red",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-carrara-marble-chisel",
+          "name": "2027 Chiseled Carrara Marble",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-carrara-marble-chisel.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "architectural",
+            "cutout",
+            "lettering",
+            "luxury",
+            "marble",
+            "new-year",
+            "numbers",
+            "numerals",
+            "serif",
+            "stone",
+            "typography",
+            "white",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-brutalist-raw-concrete",
+          "name": "2027 Brutalist Raw Concrete",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-brutalist-raw-concrete.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "architectural",
+            "brutalist",
+            "concrete",
+            "cutout",
+            "grey",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "stone",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-walnut-carved-wood",
+          "name": "2027 Sculpted Dark Walnut Wood",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-walnut-carved-wood.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "carved",
+            "cutout",
+            "lettering",
+            "mid-century",
+            "new-year",
+            "numbers",
+            "numerals",
+            "typography",
+            "walnut",
+            "warm",
+            "wood",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-terracotta-hand-clay",
+          "name": "2027 Hand-Molded Terracotta Clay",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-terracotta-hand-clay.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "ceramic",
+            "clay",
+            "cutout",
+            "earthy",
+            "handmade",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "terracotta",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-chrome-wildstyle-graffiti",
+          "name": "2027 Chrome & Lime Bubble Graffiti",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-chrome-wildstyle-graffiti.webp",
+          "keywords": [
+            "2027",
+            "bubble",
+            "chrome",
+            "cutout",
+            "graffiti",
+            "lettering",
+            "lime",
+            "new-year",
+            "numbers",
+            "numerals",
+            "streetwear",
+            "typography",
+            "urban",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-ransom-magazine-cutout",
+          "name": "2027 Hand-Cut Magazine Ransom",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-ransom-magazine-cutout.webp",
+          "keywords": [
+            "2027",
+            "analog",
+            "collage",
+            "cutout",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "paper",
+            "punk",
+            "ransom",
+            "typography",
+            "year",
+            "zine"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-drip-black-ink-paint",
+          "name": "2027 Glossy Black Paint Drip",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-drip-black-ink-paint.webp",
+          "keywords": [
+            "2027",
+            "black",
+            "cutout",
+            "drip",
+            "grunge",
+            "ink",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "paint",
+            "streetwear",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-stencil-spray-red",
+          "name": "2027 Distressed Crimson Stencil",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-stencil-spray-red.webp",
+          "keywords": [
+            "2027",
+            "crimson",
+            "cutout",
+            "distressed",
+            "industrial",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "print",
+            "red",
+            "stencil",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-retro-70s-groovy-stripe",
+          "name": "2027 Retro 70s Groovy Stripes",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-retro-70s-groovy-stripe.webp",
+          "keywords": [
+            "2027",
+            "70s",
+            "cutout",
+            "groovy",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "orange",
+            "retro",
+            "stripes",
+            "typography",
+            "vintage",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-synthwave-80s-chrome-grid",
+          "name": "2027 80s Airbrush Chrome Italic",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-synthwave-80s-chrome-grid.webp",
+          "keywords": [
+            "2027",
+            "80s",
+            "airbrush",
+            "chrome",
+            "cutout",
+            "italic",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "retro",
+            "synthwave",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-y2k-tribal-liquid-silver",
+          "name": "2027 Y2K Spiky Cybersigil Chrome",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-y2k-tribal-liquid-silver.webp",
+          "keywords": [
+            "2027",
+            "chrome",
+            "cutout",
+            "cybersigil",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "silver",
+            "spiky",
+            "tribal",
+            "typography",
+            "y2k",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-pixel-8bit-arcade-gold",
+          "name": "2027 8-Bit Arcade 3D Pixel",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-pixel-8bit-arcade-gold.webp",
+          "keywords": [
+            "2027",
+            "8-bit",
+            "arcade",
+            "blue",
+            "cutout",
+            "gaming",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "pixel",
+            "retro",
+            "typography",
+            "year",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-cyan-glass-neon-tube",
+          "name": "2027 Electric Cyan Neon Tube",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-cyan-glass-neon-tube.webp",
+          "keywords": [
+            "2027",
+            "club",
+            "cutout",
+            "cyan",
+            "glow",
+            "lettering",
+            "neon",
+            "new-year",
+            "nightlife",
+            "numbers",
+            "numerals",
+            "tube",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-warm-amber-marquee-bulbs",
+          "name": "2027 Broadway Brass Marquee Bulbs",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-warm-amber-marquee-bulbs.webp",
+          "keywords": [
+            "2027",
+            "brass",
+            "broadway",
+            "bulbs",
+            "cutout",
+            "gold",
+            "lettering",
+            "marquee",
+            "new-year",
+            "numbers",
+            "numerals",
+            "typography",
+            "vintage",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-hot-magenta-neon-script",
+          "name": "2027 Hot Magenta Cursive Neon",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-hot-magenta-neon-script.webp",
+          "keywords": [
+            "2027",
+            "cursive",
+            "cutout",
+            "lettering",
+            "magenta",
+            "neon",
+            "new-year",
+            "nightlife",
+            "numbers",
+            "numerals",
+            "pink",
+            "script",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-acid-lime-led-matrix",
+          "name": "2027 Acid Lime Dot-Matrix LED",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-acid-lime-led-matrix.webp",
+          "keywords": [
+            "2027",
+            "acid-lime",
+            "club",
+            "cutout",
+            "digital",
+            "led",
+            "lettering",
+            "matrix",
+            "new-year",
+            "numbers",
+            "numerals",
+            "stadium",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-moss-botanical-velvet",
+          "name": "2027 Preserved Emerald Forest Moss",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-moss-botanical-velvet.webp",
+          "keywords": [
+            "2027",
+            "botanical",
+            "cutout",
+            "eco",
+            "green",
+            "lettering",
+            "moss",
+            "nature",
+            "new-year",
+            "numbers",
+            "numerals",
+            "organic",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-molten-honey-amber",
+          "name": "2027 Golden Amber Honey Resin",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-molten-honey-amber.webp",
+          "keywords": [
+            "2027",
+            "amber",
+            "cutout",
+            "glossy",
+            "gold",
+            "honey",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "resin",
+            "translucent",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-coral-reef-matte",
+          "name": "2027 Sculpted Living Coral Ceramic",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-coral-reef-matte.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "ceramic",
+            "coral",
+            "cutout",
+            "lettering",
+            "matte",
+            "new-year",
+            "numbers",
+            "numerals",
+            "organic",
+            "salmon",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-obsidian-volcanic-rock",
+          "name": "2027 Obsidian Basalt Gold Kintsugi",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-obsidian-volcanic-rock.webp",
+          "keywords": [
+            "2027",
+            "black",
+            "cutout",
+            "gold",
+            "kintsugi",
+            "lettering",
+            "luxury",
+            "new-year",
+            "numbers",
+            "numerals",
+            "obsidian",
+            "typography",
+            "volcanic",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-crimson-wax-embossed",
+          "name": "2027 Molded Crimson Sealing Wax",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-crimson-wax-embossed.webp",
+          "keywords": [
+            "2027",
+            "analog",
+            "crimson",
+            "cutout",
+            "editorial",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "red",
+            "seal",
+            "typography",
+            "wax",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-foil-stamped-black-gold",
+          "name": "2027 Vogue Didone Black & Gold",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-foil-stamped-black-gold.webp",
+          "keywords": [
+            "2027",
+            "black",
+            "cutout",
+            "didone",
+            "editorial",
+            "fashion",
+            "gold",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "serif",
+            "typography",
+            "vogue",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-riso-cobalt-vermilion-offset",
+          "name": "2027 Risograph Cobalt & Red Offset",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-riso-cobalt-vermilion-offset.webp",
+          "keywords": [
+            "2027",
+            "anti-slop",
+            "cobalt",
+            "cutout",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "offset",
+            "print",
+            "red",
+            "riso",
+            "risograph",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-letterpress-woodtype-poster",
+          "name": "2027 Antique Woodblock Letterpress",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-letterpress-woodtype-poster.webp",
+          "keywords": [
+            "2027",
+            "analog",
+            "black",
+            "cutout",
+            "lettering",
+            "letterpress",
+            "new-year",
+            "numbers",
+            "numerals",
+            "print",
+            "typography",
+            "vintage",
+            "woodtype",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-primary-bauhaus-blocks",
+          "name": "2027 Bauhaus Primary Lacquer Blocks",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-primary-bauhaus-blocks.webp",
+          "keywords": [
+            "2027",
+            "bauhaus",
+            "blocks",
+            "blue",
+            "cutout",
+            "geometric",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "primary",
+            "red",
+            "typography",
+            "year",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-brick-interlocking-studs",
+          "name": "2027 Interlocking Toy Brick Studs",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-brick-interlocking-studs.webp",
+          "keywords": [
+            "2027",
+            "3d",
+            "blocks",
+            "brick",
+            "colorful",
+            "cutout",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "playful",
+            "toy",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-glossy-gummy-jelly",
+          "name": "2027 Translucent Fruit Gummy Jelly",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-glossy-gummy-jelly.webp",
+          "keywords": [
+            "2027",
+            "candy",
+            "colorful",
+            "cutout",
+            "gummy",
+            "jelly",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "playful",
+            "translucent",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-popart-halftone-comic",
+          "name": "2027 Pop-Art Ben-Day Halftone Comic",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-popart-halftone-comic.webp",
+          "keywords": [
+            "2027",
+            "comic",
+            "cutout",
+            "halftone",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "pop-art",
+            "red",
+            "retro",
+            "typography",
+            "year",
+            "yellow"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-ankara-waxprint-bold",
+          "name": "2027 Geometric Ankara Wax-Print",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-ankara-waxprint-bold.webp",
+          "keywords": [
+            "2027",
+            "africa",
+            "ankara",
+            "cobalt",
+            "culture",
+            "cutout",
+            "gold",
+            "lagos",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "textile",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-beaded-gold-royal",
+          "name": "2027 Artisan Gold & Coral Beadwork",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-beaded-gold-royal.webp",
+          "keywords": [
+            "2027",
+            "africa",
+            "artisan",
+            "beaded",
+            "beadwork",
+            "cutout",
+            "gold",
+            "lettering",
+            "luxury",
+            "new-year",
+            "numbers",
+            "numerals",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-origami-folded-gold-paper",
+          "name": "2027 Folded 24K Gold Origami",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-origami-folded-gold-paper.webp",
+          "keywords": [
+            "2027",
+            "craft",
+            "cutout",
+            "folded",
+            "geometric",
+            "gold",
+            "lettering",
+            "new-year",
+            "numbers",
+            "numerals",
+            "origami",
+            "paper",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-stained-glass-cathedral",
+          "name": "2027 Cathedral Stained Glass",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-stained-glass-cathedral.webp",
+          "keywords": [
+            "2027",
+            "cathedral",
+            "church",
+            "crossover",
+            "cutout",
+            "glass",
+            "lettering",
+            "mosaic",
+            "new-year",
+            "numbers",
+            "numerals",
+            "stained-glass",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-ribbon-silk-cobalt-gold",
+          "name": "2027 Flowing Cobalt & Gold Silk Ribbon",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-ribbon-silk-cobalt-gold.webp",
+          "keywords": [
+            "2027",
+            "cobalt",
+            "cutout",
+            "flowing",
+            "gold",
+            "lettering",
+            "luxury",
+            "new-year",
+            "numbers",
+            "numerals",
+            "ribbon",
+            "satin",
+            "silk",
+            "typography",
+            "year"
+          ]
+        },
+        {
+          "id": "nb3-27-t27-gothic-blackletter-chrome",
+          "name": "2027 Gothic Blackletter Dark Chrome",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-27-t27-gothic-blackletter-chrome.webp",
+          "keywords": [
+            "2027",
+            "blackletter",
+            "chrome",
+            "cutout",
+            "gothic",
+            "lettering",
+            "metal",
+            "new-year",
+            "numbers",
+            "numerals",
+            "steel",
+            "streetwear",
+            "typography",
+            "year"
+          ]
+        }
+      ]
+    },
     {
       "id": "nb3-newyear-2027-universe",
       "title": "50 Happy New Year 2027 Universe",

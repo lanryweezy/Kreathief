@@ -24,6 +24,14 @@ describe('Happy New Year 2027 Creative Universe (50 Cutouts + 40 SVGs + Extra As
       const diskPath = path.join(publicDir, String(item.src).replace(/^\//, ''));
       expect(fs.existsSync(diskPath), `Missing NY 2027 cutout WebP on disk: ${item.src}`).toBe(true);
     }
+
+    const type27Pack = catalog.packs.find((p: any) => p.id === 'nb3-2027-typography-styles');
+    expect(type27Pack).toBeDefined();
+    expect(type27Pack.items).toHaveLength(50);
+    for (const item of type27Pack.items) {
+      const diskPath = path.join(publicDir, String(item.src).replace(/^\//, ''));
+      expect(fs.existsSync(diskPath), `Missing pure 2027 type cutout on disk: ${item.src}`).toBe(true);
+    }
   });
 
   it('verifies all 40 scalable SVG 2027 vectors across 4 sub-packs are mounted in CORE_VECTOR_GRAPHIC_PACKS', () => {
