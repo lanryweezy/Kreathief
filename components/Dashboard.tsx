@@ -7,6 +7,7 @@ import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates'
 import { ConfirmModal } from './modals/ConfirmModal';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { DashboardProjectCard } from './dashboard/DashboardProjectCard';
+import { DashboardQuickCreateBar } from './dashboard/DashboardQuickCreateBar';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { DEFAULT_IMAGE_MODEL, IMAGE_GEN_MODELS } from '../config/imageModels';
@@ -93,6 +94,36 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   }, [showFavoritesOnly]);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [openMenuProjectId, setOpenMenuProjectId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuProjectId) {
+      return;
+    }
+    const handlePointerDown = () => setOpenMenuProjectId(null);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenuProjectId(null);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuProjectId]);
+
+  const handleBulkDeleteSelected = async () => {
+    const idsToDelete = [...selectedProjectIds];
+    if (idsToDelete.length === 0) {
+      return;
+    }
+    for (const id of idsToDelete) {
+      await deleteProject(id);
+    }
+    setSelectedProjectIds([]);
+    addToast(`Deleted ${idsToDelete.length} selected ${idsToDelete.length === 1 ? 'project' : 'projects'}.`, 'info');
+  };
   const [newName, setNewName] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
@@ -796,6 +827,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     return matchesSearch && matchesFavorites;
   });
 
+  const availableTemplateCategories = React.useMemo(() => {
+    const seen = new Set<string>();
+    const cats: string[] = ['All'];
+    for (const tmpl of STARTER_TEMPLATES) {
+      if (tmpl.category && !seen.has(tmpl.category)) {
+        seen.add(tmpl.category);
+        cats.push(tmpl.category);
+      }
+    }
+    return cats;
+  }, []);
+
   const filteredTemplates = STARTER_TEMPLATES.filter((t) => {
     const matchesSearch =
       fuzzyMatch(searchQuery, t.name) || fuzzyMatch(searchQuery, t.description) || fuzzyMatch(searchQuery, t.category);
@@ -850,18 +893,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
 
   return (
     <div className="min-h-dvh bg-surface-dark-0 text-white flex flex-col relative z-0">
-      {/* Header */}
-      <header className="h-20 bg-surface-dark-1/80 border-b border-white/5 flex items-center justify-between px-8 sticky top-0 z-30 backdrop-blur-2xl">
-        <a href="/" className="flex items-center gap-3.5 group cursor-pointer" title="Kreathief Studio">
-          <div className="w-10 h-10 bg-surface-dark-1 border border-white/10 group-hover:border-white/25 rounded-xl flex items-center justify-center shadow-lg transition-all overflow-hidden">
-            <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
-          </div>
-          <span className="font-display font-bold text-2xl tracking-tight text-white group-hover:text-zinc-300 transition-colors">
+      {/* Header — Calm Studio Bar: Bare Logo, Expanding Search, Unified Account + Credits Pill */}
+      <header className="h-16 sm:h-18 bg-surface-dark-1/80 border-b border-white/[0.06] flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 backdrop-blur-2xl">
+        <a href="/" className="flex items-center gap-2.5 group cursor-pointer" title="Kreathief Studio">
+          <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
+          <span className="font-display font-bold text-xl tracking-tight text-white group-hover:text-zinc-300 transition-colors">
             Kreathief
           </span>
         </a>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <input
             type="file"
             ref={pdfInputRef}
@@ -884,37 +925,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search designs"
-              className="bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm font-normal tracking-normal text-zinc-100 placeholder:text-zinc-500 w-64 focus:outline-none focus:border-white/30 focus:w-80 transition-all"
+              className="bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-1.5 text-sm font-normal tracking-normal text-zinc-100 placeholder:text-zinc-500 w-56 focus:outline-none focus:border-white/30 focus:w-72 transition-all"
             />
           </div>
 
-          <div className="hidden md:block h-7 w-px bg-white/10 mx-1"></div>
-
-          <div className="flex items-center gap-3.5 relative">
-            {/* Live AI Credit Counter Pill */}
-            <button
-              type="button"
-              onClick={() => setShowPricingModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 hover:border-white/25 text-zinc-200 text-xs font-semibold transition-all active:scale-95"
-              title="AI Credits Remaining — Click to view plans & upgrade"
-            >
-              <Icons.Zap className="w-3.5 h-3.5 text-zinc-300" />
-              <span>{credits}</span>
-              <span className="hidden md:inline text-micro font-normal text-zinc-400">credits</span>
-            </button>
-
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-bold tracking-wide text-white">{user.name}</div>
+          <div className="flex items-center relative" ref={profileMenuRef}>
+            {/* Unified Credits + Account Smoked-Glass Pill */}
+            <div className="flex items-center gap-1 p-1 rounded-full smoked-glass">
               <button
                 type="button"
                 onClick={() => setShowPricingModal(true)}
-                className="text-micro text-zinc-400 uppercase font-semibold tracking-wider hover:text-white hover:underline transition-colors"
-                title="View plans & upgrade"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/[0.08] text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
+                title="AI Credits Remaining — Click to view plans & upgrade"
               >
-                {user.plan} Plan
+                <Icons.Zap className="w-3.5 h-3.5 text-zinc-300" />
+                <span>{credits}</span>
+                <span className="hidden sm:inline text-[11px] font-normal text-zinc-400">cr</span>
               </button>
-            </div>
-            <div ref={profileMenuRef} className="relative">
+              <div className="w-px h-4 bg-white/10" aria-hidden="true" />
               <button
                 type="button"
                 data-testid="profile-menu-btn"
@@ -928,118 +956,123 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     setProfileDropdownOpen(false);
                   }
                 }}
-                className="w-10 h-10 rounded-full border border-white/15 hover:border-white/35 focus-visible:border-white/50 focus-visible:ring-2 focus-visible:ring-white/30 transition-colors overflow-hidden p-0.5 cursor-pointer relative bg-white/[0.06] flex items-center justify-center text-xs font-bold text-zinc-200"
-                title="Click to open account hub & menu"
+                className="flex items-center gap-2 pl-1 pr-2.5 py-0.5 rounded-full hover:bg-white/[0.08] transition-colors cursor-pointer"
+                title={`${user.name} (${user.plan} Plan) — Account & studio settings`}
                 aria-label="Open account menu"
                 aria-expanded={profileDropdownOpen}
                 aria-haspopup="true"
               >
-                {user.avatar ? (
-                  <img
-                    src={user.avatar}
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                      const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
-                      if (fallback) {
-                        fallback.style.display = 'flex';
-                      }
-                    }}
-                    className="w-full h-full rounded-full object-cover"
-                    alt="Profile"
-                  />
-                ) : null}
-                <span
-                  style={{ display: user.avatar ? 'none' : 'flex' }}
-                  className="w-full h-full rounded-full items-center justify-center bg-brand-600/25 text-brand-300 font-bold"
-                >
-                  {(user.name || user.email || 'U').slice(0, 2).toUpperCase()}
+                <span className="w-7 h-7 rounded-full overflow-hidden bg-white/[0.08] flex items-center justify-center text-[11px] font-bold text-white shrink-0">
+                  {user.avatar ? (
+                    <img
+                      src={user.avatar}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                        if (fallback) {
+                          fallback.style.display = 'flex';
+                        }
+                      }}
+                      className="w-full h-full rounded-full object-cover"
+                      alt="Profile"
+                    />
+                  ) : null}
+                  <span
+                    style={{ display: user.avatar ? 'none' : 'flex' }}
+                    className="w-full h-full rounded-full items-center justify-center bg-white/10 text-white font-bold"
+                  >
+                    {(user.name || user.email || 'U').slice(0, 2).toUpperCase()}
+                  </span>
+                </span>
+                <span className="hidden sm:inline text-xs font-medium text-zinc-200 max-w-[100px] truncate">
+                  {user.name}
                 </span>
               </button>
-
-              <AnimatePresence>
-                {profileDropdownOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                    transition={{ duration: 0.15, ease: 'easeOut' }}
-                    className="absolute right-0 top-full mt-2.5 w-56 bg-surface-dark-1 border border-white/10 rounded-xl shadow-2xl z-50 p-2 transform origin-top-right"
-                    role="menu"
-                    aria-label="Profile menu"
-                    tabIndex={-1}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') {
-                        setProfileDropdownOpen(false);
-                      }
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setProfileDropdownOpen(false);
-                        useStore.getState().setShowProfileModal(true);
-                      }}
-                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                      role="menuitem"
-                    >
-                      <Icons.User className="w-4 h-4 text-zinc-400" /> Account &amp; Studio Settings
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setProfileDropdownOpen(false);
-                        setShowNodeGraph(true);
-                      }}
-                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                      role="menuitem"
-                    >
-                      <Icons.GitMerge className="w-4 h-4 text-zinc-400" /> AI Pipelines (Graph)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setProfileDropdownOpen(false);
-                        pdfInputRef.current?.click();
-                      }}
-                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                      role="menuitem"
-                    >
-                      <Icons.Uploads className="w-4 h-4 text-zinc-400" /> Import PDF
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setProfileDropdownOpen(false);
-                        setShowPricingModal(true);
-                      }}
-                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                      role="menuitem"
-                    >
-                      <Icons.Zap className="w-4 h-4 text-zinc-300" /> Upgrade to Pro
-                    </button>
-                    <div className="my-1 border-t border-white/10" />
-                    <button
-                      type="button"
-                      data-testid="logout-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setProfileDropdownOpen(false);
-                        onLogout();
-                      }}
-                      onKeyDown={(e) => e.key === 'Enter' && setProfileDropdownOpen(false)}
-                      className="w-full text-left px-4 py-3 text-micro font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-red-500/10"
-                      role="menuitem"
-                    >
-                      <Icons.LogOut className="w-4 h-4" /> Sign Out
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
+
+            <AnimatePresence>
+              {profileDropdownOpen && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                  transition={{ duration: 0.15, ease: 'easeOut' }}
+                  className="absolute right-0 top-full mt-2.5 w-56 bg-surface-dark-1 border border-white/10 rounded-xl shadow-2xl z-50 p-2 transform origin-top-right"
+                  role="menu"
+                  aria-label="Profile menu"
+                  tabIndex={-1}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setProfileDropdownOpen(false);
+                    }
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setProfileDropdownOpen(false);
+                      useStore.getState().setShowProfileModal(true);
+                    }}
+                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                    role="menuitem"
+                  >
+                    <Icons.User className="w-4 h-4 text-zinc-400" /> Account &amp; Studio Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setProfileDropdownOpen(false);
+                      setShowNodeGraph(true);
+                    }}
+                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                    role="menuitem"
+                  >
+                    <Icons.GitMerge className="w-4 h-4 text-zinc-400" /> AI Pipelines (Graph)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setProfileDropdownOpen(false);
+                      pdfInputRef.current?.click();
+                    }}
+                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                    role="menuitem"
+                  >
+                    <Icons.Uploads className="w-4 h-4 text-zinc-400" /> Import PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setProfileDropdownOpen(false);
+                      setShowPricingModal(true);
+                    }}
+                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                    role="menuitem"
+                  >
+                    <Icons.Zap className="w-4 h-4 text-zinc-300" /> Upgrade to Pro
+                  </button>
+                  <div className="my-1 border-t border-white/10" />
+                  <button
+                    type="button"
+                    data-testid="logout-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setProfileDropdownOpen(false);
+                      onLogout();
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && setProfileDropdownOpen(false)}
+                    className="w-full text-left px-4 py-3 text-micro font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-red-500/10"
+                    role="menuitem"
+                  >
+                    <Icons.LogOut className="w-4 h-4" /> Sign Out
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </header>
@@ -1047,7 +1080,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       {/* Skip navigation for keyboard/screen reader users */}
       <a
         href="#dashboard-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-brand-600 focus:text-white focus:rounded-lg focus:text-sm focus:font-bold focus:outline-none focus:ring-2 focus:ring-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-white focus:text-black focus:rounded-lg focus:text-sm focus:font-bold focus:outline-none focus:ring-2 focus:ring-white"
       >
         Skip to main content
       </a>
@@ -1060,11 +1093,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             <div className="relative mb-10">
               <div className="max-w-4xl mx-auto">
                 <div className="text-center mb-6">
-                  <h1 className="text-2xl md:text-3xl font-black text-white mb-2 tracking-tight">
-                    What do you want to create?
-                  </h1>
+                  <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 tracking-tight">What are we making?</h1>
                   <p className="text-sm text-zinc-400">
-                    Describe your vision and let the studio build the starting layers
+                    Describe your vision or drop a reference to build editable layers
                   </p>
                 </div>
                 <div
@@ -1097,7 +1128,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     </div>
                   )}
 
-                  <div className="relative bg-surface-dark-1 border border-white/10 rounded-xl p-4 group-focus-within:border-white/30 transition-all duration-300">
+                  <div className="relative smoked-glass rounded-2xl p-4 group-focus-within:border-white/25 transition-all duration-300 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
                     {/* Hidden File Input for Reference Upload */}
                     <input
                       ref={fileInputRef}
@@ -1450,7 +1481,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           <button
                             type="button"
                             onClick={() => openAllVariationsInStudio(generatedImageVariations)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 hover:bg-brand-500 text-white transition-all cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] transition-all cursor-pointer"
                           >
                             Open All in Studio
                           </button>
@@ -1568,74 +1599,174 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               </div>
             </div>
 
+            {/* Mobile Search Bar (header search is md+) */}
+            <div className="md:hidden mb-6 relative">
+              <Icons.Search
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                placeholder="Search projects & templates..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search projects and templates"
+                className="w-full bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-9 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/30"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                >
+                  <Icons.X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Quick Create Presets & Direct Workflows */}
+            <div className="mb-8 space-y-2.5">
+              <DashboardQuickCreateBar
+                onOpenCustomSize={() => setShowCreateModal(true)}
+                onQuickCreate={handleCreateCustomBlankProject}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => pdfInputRef.current?.click()}
+                  className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Icons.Uploads className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>Import PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNodeGraph(true)}
+                  className="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Icons.GitMerge className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>AI Pipelines (Node Graph)</span>
+                </button>
+              </div>
+            </div>
+
             {/* Recent Projects & Templates */}
             <div className="mb-10">
-              <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-                <div className="flex items-center gap-6" role="tablist" aria-label="Library sections">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeLibraryTab === 'recent'}
-                    onClick={() => setActiveLibraryTab('recent')}
-                    className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
-                      activeLibraryTab === 'recent'
-                        ? 'text-white border-white'
-                        : 'text-muted border-transparent hover:text-white'
-                    }`}
-                  >
-                    Recent
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeLibraryTab === 'templates'}
-                    data-testid="nav-templates"
-                    onClick={() => setActiveLibraryTab('templates')}
-                    className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
-                      activeLibraryTab === 'templates'
-                        ? 'text-white border-white'
-                        : 'text-muted border-transparent hover:text-white'
-                    }`}
-                  >
-                    Templates
-                  </button>
-                </div>
-                {activeLibraryTab === 'templates' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {[
-                      'All',
-                      'Studio Masterpieces',
-                      'Church & Gospel',
-                      'Club & Nightlife',
-                      'Food & QSR',
-                      'Streetwear',
-                      'Real Estate',
-                      'Fintech & Crypto',
-                      'African Market',
-                      'Christmas',
-                      'Social',
-                      'Business',
-                      'Video',
-                      'Personal',
-                    ].map((cat) => (
+              <div className="flex flex-col gap-3 mb-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-6" role="tablist" aria-label="Library sections">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeLibraryTab === 'recent'}
+                      onClick={() => setActiveLibraryTab('recent')}
+                      className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
+                        activeLibraryTab === 'recent'
+                          ? 'text-white border-white'
+                          : 'text-muted border-transparent hover:text-white'
+                      }`}
+                    >
+                      Recent ({projects.length})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeLibraryTab === 'templates'}
+                      data-testid="nav-templates"
+                      onClick={() => setActiveLibraryTab('templates')}
+                      className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
+                        activeLibraryTab === 'templates'
+                          ? 'text-white border-white'
+                          : 'text-muted border-transparent hover:text-white'
+                      }`}
+                    >
+                      Templates ({STARTER_TEMPLATES.length})
+                    </button>
+                  </div>
+
+                  {activeLibraryTab === 'recent' && (
+                    <div className="flex items-center gap-2">
                       <button
-                        key={cat}
-                        onClick={() => setTemplateCategory(cat)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${templateCategory === cat ? 'bg-white text-zinc-950' : 'bg-white/5 text-muted hover:text-white hover:bg-white/10'}`}
+                        type="button"
+                        onClick={() => setShowFavoritesOnly((prev) => !prev)}
+                        aria-pressed={showFavoritesOnly}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          showFavoritesOnly
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                            : 'bg-white/[0.04] text-zinc-300 border-white/10 hover:text-white hover:bg-white/[0.08]'
+                        }`}
                       >
-                        {cat}
+                        <Icons.Star className={`w-3 h-3 ${showFavoritesOnly ? 'fill-current' : ''}`} />
+                        <span>Favorites</span>
                       </button>
-                    ))}
+                    </div>
+                  )}
+
+                  {activeLibraryTab === 'templates' && (
                     <select
                       value={templateSort}
                       onChange={(e) => setTemplateSort(e.target.value as 'newest' | 'popular' | 'name')}
                       aria-label="Sort templates"
-                      className="ml-2 px-3 py-1.5 rounded-full text-xs font-bold bg-white/5 text-muted hover:text-white hover:bg-white/10 border border-white/10 focus:outline-none focus:border-brand-500 transition-all cursor-pointer [&>option]:bg-surface-dark-1 [&>option]:text-white"
+                      className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/[0.05] text-zinc-200 hover:text-white hover:bg-white/10 border border-white/10 focus:outline-none focus:border-white/30 transition-all cursor-pointer [&>option]:bg-surface-dark-1 [&>option]:text-white"
                     >
-                      <option value="newest">Newest</option>
-                      <option value="popular">Popular</option>
-                      <option value="name">Name</option>
+                      <option value="newest">Sort: Newest</option>
+                      <option value="popular">Sort: Popular</option>
+                      <option value="name">Sort: Name</option>
                     </select>
+                  )}
+                </div>
+
+                {activeLibraryTab === 'recent' && selectedProjectIds.length > 0 && (
+                  <div
+                    data-testid="dashboard-bulk-action-bar"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl smoked-glass border border-white/15 animate-fade-in"
+                  >
+                    <span className="text-xs font-semibold text-white">
+                      {selectedProjectIds.length} {selectedProjectIds.length === 1 ? 'project' : 'projects'} selected
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProjectIds(filteredProjects.map((p) => p.id))}
+                        className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-zinc-200 transition-colors"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProjectIds([])}
+                        className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-zinc-300 transition-colors"
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleBulkDeleteSelected()}
+                        className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/35 text-xs font-semibold text-red-200 transition-colors"
+                      >
+                        Delete Selected
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {activeLibraryTab === 'templates' && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    {availableTemplateCategories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setTemplateCategory(cat)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                          templateCategory === cat
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                            : 'bg-white/[0.05] text-zinc-400 hover:text-white hover:bg-white/10'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
@@ -1694,6 +1825,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           project={project}
                           isSelected={selectedProjectIds.includes(project.id)}
                           isEditing={editingProjectId === project.id}
+                          isDuplicating={duplicatingId === project.id}
                           newName={newName}
                           isMenuOpen={openMenuProjectId === project.id}
                           onOpen={(proj) => {

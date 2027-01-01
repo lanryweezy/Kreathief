@@ -42,8 +42,11 @@ export const MobileTransformController: React.FC = React.memo(() => {
   };
 
   return (
-    <div className="fixed bottom-[72px] left-3 right-3 z-40 md:hidden animate-in slide-in-from-bottom-4 duration-200">
-      <div className="bg-[#0A0A0C]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl p-3.5 flex flex-col gap-3">
+    <div
+      className="fixed left-3 right-3 z-40 md:hidden animate-fade-in"
+      style={{ bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))' }}
+    >
+      <div className="smoked-glass rounded-2xl shadow-2xl p-3.5 flex flex-col gap-3">
         <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
           <span className="text-[11px] font-semibold text-zinc-200 truncate pr-2">
             {selectedLayer.name || selectedLayer.type}

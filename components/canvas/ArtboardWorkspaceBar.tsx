@@ -62,7 +62,9 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
       <div
         ref={menuRef}
         data-testid="artboard-workspace-bar"
-        className="absolute bottom-16 lg:bottom-4 left-1/2 -translate-x-1/2 lg:left-4 lg:translate-x-0 z-floating-bar max-w-[calc(100%-24px)] lg:max-w-[calc(100%-380px)] xl:max-w-[calc(100%-396px)] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-[#121215]/95 backdrop-blur-xl border border-white/15 shadow-2xl"
+        className={`${
+          artboards.length <= 1 ? 'hidden md:flex' : 'flex'
+        } absolute top-3 md:top-auto md:bottom-16 lg:bottom-4 left-1/2 -translate-x-1/2 lg:left-4 lg:translate-x-0 z-floating-bar max-w-[calc(100%-24px)] lg:max-w-[calc(100%-380px)] xl:max-w-[calc(100%-396px)] items-center gap-1.5 px-2 py-1.5 rounded-full smoked-glass shadow-2xl`}
       >
         <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto no-scrollbar pr-1">
           {artboards.map((ab, idx) => {
@@ -73,13 +75,13 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
                 type="button"
                 onClick={() => handleSelect(ab)}
                 title={`${ab.name || 'Page'} (${ab.width}x${ab.height})`}
-                className={`px-2.5 py-1 rounded-xl text-[10px] font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
                   isActive
-                    ? 'bg-zinc-100 text-zinc-950 border border-white/40 shadow-sm'
-                    : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white border border-transparent'
+                    ? 'bg-[#F4F4F5] text-[#09090B] shadow-sm'
+                    : 'bg-white/[0.05] text-zinc-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <span className="font-mono text-[9px] opacity-70">{String(idx + 1).padStart(2, '0')}</span>
+                <span className="font-mono text-[10px] opacity-65">{String(idx + 1).padStart(2, '0')}</span>
                 <span className="max-w-[96px] truncate">{ab.name || `Page ${idx + 1}`}</span>
               </button>
             );

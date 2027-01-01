@@ -179,13 +179,14 @@ export const StudioShell: React.FC<StudioShellProps> = ({
           ((window.location.pathname === '/editor' &&
             (new URLSearchParams(window.location.search).get('review') === '1' ||
               new URLSearchParams(window.location.search).get('remix') === '1' ||
+              new URLSearchParams(window.location.search).get('guest') === '1' ||
               new URLSearchParams(window.location.search).has('tool') ||
               new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment')) ||
             (window.location.pathname === '/node' && new URLSearchParams(window.location.search).get('studio') === '1'))
         ) {
           const params = new URLSearchParams(window.location.search);
           const isRemix = params.get('remix') === '1';
-          const isToolEntry = params.has('tool') || params.get('studio') === '1';
+          const isToolEntry = params.has('tool') || params.get('guest') === '1' || params.get('studio') === '1';
           // Preserve anonymous review, direct tool/node launches (?tool=* or /node?studio=1), or 1-click viral remix sessions without forcing an auth wall
           setUser({
             id: `${isRemix ? 'remix' : isToolEntry ? 'guest' : 'reviewer'}_${crypto.randomUUID().slice(0, 7)}`,
@@ -277,6 +278,33 @@ export const StudioShell: React.FC<StudioShellProps> = ({
       cancelled = true;
     };
   }, [setUser]); // Only run on mount (setUser is stable)
+
+  // Auto-create a zero-friction guest session if an anonymous user navigates via SPA into /editor?tool=... or /editor?guest=1
+  useEffect(() => {
+    if (user || loading) {
+      return;
+    }
+    if (location.pathname !== '/editor') {
+      return;
+    }
+    const params = new URLSearchParams(location.search);
+    if (
+      params.has('tool') ||
+      params.get('guest') === '1' ||
+      params.get('remix') === '1' ||
+      params.get('review') === '1'
+    ) {
+      const isRemix = params.get('remix') === '1';
+      const isReview = params.get('review') === '1';
+      setUser({
+        id: `${isRemix ? 'remix' : isReview ? 'reviewer' : 'guest'}_${crypto.randomUUID().slice(0, 7)}`,
+        email: isRemix ? 'remix@kreathief.app' : isReview ? 'reviewer@kreathief.app' : 'guest@kreathief.app',
+        name: isRemix ? 'Remix Creator' : isReview ? 'Client Reviewer' : 'Studio Guest',
+        plan: 'free',
+        isGuest: true,
+      });
+    }
+  }, [location.pathname, location.search, user, loading, setUser]);
 
   // Hydrate staged 1-click viral Remix clones even on SPA transitions into /editor?remix=1
   useEffect(() => {

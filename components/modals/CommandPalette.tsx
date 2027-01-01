@@ -378,7 +378,7 @@ export const CommandPalette: React.FC = () => {
       // --- A2UI STUDIO TOOLS ---
       {
         id: 'a2ui_brand_preflight',
-        label: 'A2UI: Run Brand Preflight Audit',
+        label: 'AI Studio: Run Brand Preflight Audit',
         icon: Icons.Shield,
         action: () => {
           const st = useStore.getState();
@@ -389,7 +389,7 @@ export const CommandPalette: React.FC = () => {
       },
       {
         id: 'a2ui_contrast_fix',
-        label: 'A2UI: Contrast Auto-Fix & Accessibility',
+        label: 'AI Studio: Contrast Auto-Fix & Accessibility',
         icon: Icons.Contrast,
         action: () => {
           const st = useStore.getState();
@@ -400,7 +400,7 @@ export const CommandPalette: React.FC = () => {
       },
       {
         id: 'a2ui_campaign_multiply',
-        label: 'A2UI: Multiply 6-Format Campaign',
+        label: 'AI Studio: Multiply 6-Format Campaign',
         icon: Icons.LayoutGrid,
         action: () => {
           const st = useStore.getState();
@@ -411,7 +411,7 @@ export const CommandPalette: React.FC = () => {
       },
       {
         id: 'a2ui_explode_layer',
-        label: 'A2UI: Explode Selected Image to Layers',
+        label: 'AI Studio: Explode Selected Image to Layers',
         icon: Icons.Layers,
         action: () => {
           const st = useStore.getState();
@@ -670,28 +670,30 @@ export const CommandPalette: React.FC = () => {
       } else if (e.key === 'Escape') {
         e.preventDefault();
         setOpen(false);
-      } else if (e.key === 'Tab') {
-        e.preventDefault();
-        const focusable = document.querySelectorAll('[data-command-palette-focusable]');
-        const list = Array.from(focusable) as HTMLElement[];
-        if (list.length === 0) {
-          return;
-        }
-        const current = document.activeElement;
-        const idx = list.indexOf(current as HTMLElement);
-        let next: number;
-        if (e.shiftKey) {
-          next = idx <= 0 ? list.length - 1 : idx - 1;
-        } else {
-          next = idx >= list.length - 1 ? 0 : idx + 1;
-        }
-        list[next].focus();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, allResults, selectedIndex, setOpen]);
+
+  // Reset search query when closing and keep active option scrolled into view
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery('');
+      setSelectedIndex(0);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const el = document.getElementById(`cmd-option-${selectedIndex}`);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isOpen, selectedIndex]);
 
   // Global trigger for Ctrl+K
   useEffect(() => {
@@ -762,7 +764,7 @@ export const CommandPalette: React.FC = () => {
             onChange={(e) => setQuery(e.target.value)}
           />
           {isSearching && (
-            <div className="mr-4 animate-spin w-4 h-4 border-2 border-brand-600 border-t-transparent rounded-full" />
+            <div className="mr-4 animate-spin w-4 h-4 border-2 border-white/70 border-t-transparent rounded-full" />
           )}
           <div className="flex gap-2 text-[9px] font-black text-gray-500 uppercase tracking-widest bg-black/40 px-2 py-1 rounded-md border border-white/5">
             <span className="text-gray-400">ESC</span> to exit
@@ -797,18 +799,18 @@ export const CommandPalette: React.FC = () => {
                       cmd.action();
                       setOpen(false);
                     }}
-                    className={`flex items-center w-full px-4 py-3 rounded-xl text-left transition-all duration-200 ${isSelected ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/20 scale-[1.02]' : 'text-gray-400 hover:bg-white/5'}`}
+                    className={`flex items-center w-full px-4 py-3 rounded-xl text-left transition-all duration-150 ${isSelected ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'}`}
                   >
                     <div
-                      className={`flex items-center justify-center w-8 h-8 rounded-lg mr-4 ${isSelected ? 'bg-white/20 text-white' : 'bg-white/5 text-gray-500'}`}
+                      className={`flex items-center justify-center w-8 h-8 rounded-lg mr-4 ${isSelected ? 'bg-black/10 text-[#0A0A0C]' : 'bg-white/5 text-zinc-400'}`}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col flex-1">
-                      <span className="font-bold text-sm">{cmd.label}</span>
+                      <span className="font-semibold text-sm">{cmd.label}</span>
                       {cmd.group && (
                         <span
-                          className={`text-[9px] uppercase tracking-widest font-black ${isSelected ? 'text-white/60' : 'text-muted-light'}`}
+                          className={`text-[10px] uppercase tracking-wider font-semibold ${isSelected ? 'text-[#0A0A0C]/70' : 'text-zinc-500'}`}
                         >
                           {cmd.group}
                         </span>
@@ -816,7 +818,7 @@ export const CommandPalette: React.FC = () => {
                     </div>
                     {cmd.shortcut && (
                       <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isSelected ? 'bg-black/20 text-white' : 'bg-white/5 text-muted-light'}`}
+                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isSelected ? 'bg-black/10 text-[#0A0A0C]' : 'bg-white/5 text-zinc-400'}`}
                       >
                         {cmd.shortcut}
                       </span>
@@ -849,17 +851,17 @@ export const CommandPalette: React.FC = () => {
                             cmd.action();
                             setOpen(false);
                           }}
-                          className={`flex items-center w-full px-4 py-2.5 rounded-xl text-left transition-all duration-200 ${isSelected ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/20' : 'text-gray-400 hover:bg-white/5'}`}
+                          className={`flex items-center w-full px-4 py-2.5 rounded-xl text-left transition-all duration-150 ${isSelected ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'}`}
                         >
                           <div
-                            className={`flex items-center justify-center w-7 h-7 rounded-lg mr-4 ${isSelected ? 'bg-white/20 text-white' : 'bg-white/5 text-gray-500'}`}
+                            className={`flex items-center justify-center w-7 h-7 rounded-lg mr-4 ${isSelected ? 'bg-black/10 text-[#0A0A0C]' : 'bg-white/5 text-zinc-400'}`}
                           >
                             <Icon className="w-3.5 h-3.5" />
                           </div>
-                          <span className="font-bold text-[13px] flex-1">{cmd.label}</span>
+                          <span className="font-semibold text-[13px] flex-1">{cmd.label}</span>
                           {cmd.shortcut && (
                             <span
-                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isSelected ? 'bg-black/20 text-white' : 'bg-white/5 text-muted-light'}`}
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isSelected ? 'bg-black/10 text-[#0A0A0C]' : 'bg-white/5 text-zinc-400'}`}
                             >
                               {cmd.shortcut}
                             </span>

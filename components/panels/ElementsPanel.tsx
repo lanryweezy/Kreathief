@@ -224,13 +224,6 @@ export const ElementsPanel = () => {
         }
       })
       .catch(() => {});
-    loadHolidayVectorPacks()
-      .then((packs) => {
-        if (isMounted && packs.length > 0) {
-          setHolidayVectorPacks(packs);
-        }
-      })
-      .catch(() => {});
     setTrending3D(
       FLUENT_3D_CATALOG.slice(0, 12).map((item) => ({
         id: item.id,
@@ -1119,28 +1112,75 @@ export const ElementsPanel = () => {
     [activePackId, allGraphicPacks]
   );
 
-  const filterPills: { id: FilterCategory; label: string; icon: any }[] = [
-    { id: 'all', label: 'All', icon: Icons.Grid },
-    { id: '3d-props', label: '360° 3D Props', icon: Icons.Box },
-    { id: 'shapes', label: 'Shapes', icon: Icons.Shapes },
-    { id: 'frames', label: 'Frames', icon: Icons.Image },
-    { id: 'packs', label: 'Studio Packs', icon: Icons.Layers },
-    { id: 'icons', label: 'Icons', icon: Icons.Star },
-    { id: 'fluent-3d', label: '3D Vault', icon: Icons.Box },
-    { id: 'stickers', label: 'Stickers', icon: Icons.Sticker },
-    { id: 'promo-badges', label: 'Badges', icon: Icons.Zap },
-    { id: 'charts', label: 'Charts', icon: Icons.Layout },
-    { id: 'qr-codes', label: 'QR Codes', icon: Icons.Grid },
-    { id: 'atmosphere-fx', label: 'Church & Club FX', icon: Icons.Sparkles },
-    { id: 'christmas', label: 'Christmas', icon: Icons.Sparkles },
-    { id: 'danfo', label: 'Lagos Danfo', icon: Icons.Globe },
-    { id: '3d-type', label: '3D Type', icon: Icons.Type },
-    { id: '3d', label: '3D Search', icon: Icons.Box },
-    { id: 'illustrations', label: 'Graphics', icon: Icons.Sparkles },
-    { id: 'gradients', label: 'Gradients', icon: Icons.Palette },
-    { id: 'logos', label: 'Logos', icon: Icons.Globe },
-    { id: 'ai-generate', label: 'AI Asset', icon: Icons.Magic },
+  const filterGroups: Array<{
+    id: string;
+    label: string;
+    defaultFilter: FilterCategory;
+    members: Array<{ id: FilterCategory; label: string }>;
+  }> = [
+    { id: 'all', label: 'All', defaultFilter: 'all', members: [{ id: 'all', label: 'All' }] },
+    {
+      id: '3d-cutouts',
+      label: '3D & Cutouts',
+      defaultFilter: 'packs',
+      members: [
+        { id: 'packs', label: 'Studio Packs' },
+        { id: '3d-props', label: '360° Props' },
+        { id: 'fluent-3d', label: '3D Vault' },
+        { id: '3d-type', label: '3D Type' },
+        { id: '3d', label: '3D Search' },
+      ],
+    },
+    {
+      id: 'shapes-frames',
+      label: 'Shapes & Frames',
+      defaultFilter: 'shapes',
+      members: [
+        { id: 'shapes', label: 'Shapes' },
+        { id: 'frames', label: 'Photo Frames' },
+      ],
+    },
+    {
+      id: 'vectors-icons',
+      label: 'Vectors & Icons',
+      defaultFilter: 'icons',
+      members: [
+        { id: 'icons', label: 'Icons' },
+        { id: 'illustrations', label: 'Graphics' },
+        { id: 'logos', label: 'Brand Logos' },
+      ],
+    },
+    {
+      id: 'stickers-fx',
+      label: 'Stickers & FX',
+      defaultFilter: 'stickers',
+      members: [
+        { id: 'stickers', label: 'Stickers' },
+        { id: 'atmosphere-fx', label: 'Atmosphere FX' },
+        { id: 'gradients', label: 'Gradients' },
+        { id: 'christmas', label: 'Holiday' },
+        { id: 'danfo', label: 'Lagos Danfo' },
+      ],
+    },
+    {
+      id: 'widgets',
+      label: 'Widgets',
+      defaultFilter: 'promo-badges',
+      members: [
+        { id: 'promo-badges', label: 'Badges' },
+        { id: 'charts', label: 'Charts' },
+        { id: 'qr-codes', label: 'QR Codes' },
+      ],
+    },
+    {
+      id: 'ai-asset',
+      label: 'AI Asset',
+      defaultFilter: 'ai-generate',
+      members: [{ id: 'ai-generate', label: 'AI Asset' }],
+    },
   ];
+
+  const activeFilterGroup = filterGroups.find((g) => g.members.some((m) => m.id === activeFilter)) || filterGroups[0];
 
   const handleAssetClick = (asset: RemoteAsset) => {
     if (asset.assetType === 'logo') {
@@ -1179,33 +1219,77 @@ export const ElementsPanel = () => {
     <div className="elements-panel flex flex-col h-full bg-surface-dark-2 overflow-hidden" data-testid="elements-panel">
       <PanelHeader title="Elements" icon={<Icons.Shapes className="w-5 h-5 text-accent" />} />
 
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar flex flex-col gap-4">
-        {/* Universal Search */}
-        <SearchInput
-          placeholder="Search shapes, frames, stickers, 3D, graphics..."
-          value={searchQuery}
-          onChange={handleQueryChange}
-          onClear={() => handleQueryChange('')}
-          className="py-2.5 text-sm"
-        />
-
-        {/* Category Filter Pills (Canva Style) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 min-h-[34px] custom-scrollbar no-scrollbar">
-          {filterPills.map((pill) => (
-            <button
-              key={pill.id}
-              onClick={() => handleFilterClick(pill.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all shrink-0 cursor-pointer ${
-                activeFilter === pill.id
-                  ? 'bg-accent text-white shadow-md shadow-accent/20'
-                  : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <pill.icon className="w-3.5 h-3.5" />
-              {pill.label}
-            </button>
-          ))}
+      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar flex flex-col gap-3.5">
+        {/* Universal Search + Starred Favorites Shortcut */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <SearchInput
+              placeholder="Search shapes, 3D, vectors, charts, QR..."
+              value={searchQuery}
+              onChange={handleQueryChange}
+              onClear={() => handleQueryChange('')}
+              className="py-2 text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowStarredOnly((prev) => !prev)}
+            aria-label="Toggle starred favorite elements"
+            aria-pressed={showStarredOnly}
+            title={`Starred Favorites (${starredAssets.length})`}
+            className={`h-9 w-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+              showStarredOnly
+                ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
+                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white hover:border-white/25'
+            }`}
+          >
+            <Icons.Star className={`w-4 h-4 ${showStarredOnly ? 'fill-current' : ''}`} />
+          </button>
         </div>
+
+        {/* Clean 7-Tab Primary Category Bar */}
+        <div className="flex items-center gap-1 overflow-x-auto pb-1 shrink-0 min-h-[32px] no-scrollbar">
+          {filterGroups.map((group) => {
+            const isSelected = !showStarredOnly && activeFilterGroup.id === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                onClick={() => {
+                  setShowStarredOnly(false);
+                  handleFilterClick(group.defaultFilter);
+                }}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                    : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.09]'
+                }`}
+              >
+                {group.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Contextual Sub-Tabs (only shown when a multi-tool group is active) */}
+        {!showStarredOnly && activeFilterGroup.members.length > 1 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 shrink-0 no-scrollbar">
+            {activeFilterGroup.members.map((member) => (
+              <button
+                key={member.id}
+                type="button"
+                onClick={() => handleFilterClick(member.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer border ${
+                  activeFilter === member.id
+                    ? 'bg-white/12 text-white border-white/25'
+                    : 'bg-transparent text-zinc-400 border-white/[0.07] hover:text-white hover:border-white/20'
+                }`}
+              >
+                {member.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Show secondary style/angle filter bar only inside Studio Packs (keeps default view to Search + 1 pill row) */}
         {(activeFilter === 'packs' || showStarredOnly) && (
@@ -2158,12 +2242,13 @@ export const ElementsPanel = () => {
             ) : searchResults.length > 0 ? (
               <div className="grid grid-cols-3 gap-2.5">
                 {searchResults.map((asset) => (
-                  <div
+                  <button
                     key={asset.id}
+                    type="button"
                     onClick={() => handleAssetClick(asset)}
-                    className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-accent rounded-xl overflow-hidden cursor-pointer flex items-center justify-center p-2 transition-all hover:scale-[1.03]"
+                    title={asset.name}
+                    className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl overflow-hidden cursor-pointer flex items-center justify-center p-2 transition-all hover:scale-[1.03]"
                   >
-                    {renderBadge(asset.assetType)}
                     {asset.svgData ? (
                       <img
                         src={`data:image/svg+xml;utf8,${encodeURIComponent(DOMPurify.sanitize(asset.svgData))}`}
@@ -2177,11 +2262,41 @@ export const ElementsPanel = () => {
                         className="w-full h-full object-contain"
                       />
                     )}
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
-              <div className="text-center py-10 text-xs text-gray-500">No assets found matching your criteria.</div>
+              <div className="text-center py-8 px-4 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 space-y-3">
+                <p className="text-xs text-zinc-400">
+                  No elements matched {searchQuery.trim() ? `"${searchQuery.trim()}"` : 'this filter'}.
+                </p>
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setExpandedCategory(null);
+                      setHasSearched(false);
+                      setActiveFilter('all');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-semibold text-zinc-200 transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (searchQuery.trim()) {
+                        setAiAssetPrompt(searchQuery.trim());
+                      }
+                      handleFilterClick('ai-generate');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[11px] font-semibold text-[#0A0A0C] transition-colors cursor-pointer"
+                  >
+                    Generate with AI
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         ) : (
@@ -2585,13 +2700,13 @@ export const ElementsPanel = () => {
               {trendingLogos.length > 0 ? (
                 <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
                   {trendingLogos.map((asset) => (
-                    <div
+                    <button
                       key={asset.id}
+                      type="button"
                       onClick={() => handleAssetClick(asset)}
                       className="group relative w-20 h-20 shrink-0 bg-surface-dark-3/80 border border-gray-800 hover:border-indigo-500 rounded-xl overflow-hidden cursor-pointer flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.05]"
                       title={`${asset.name} — Click to add to canvas`}
                     >
-                      {renderBadge('logo')}
                       <div className="w-10 h-10 flex items-center justify-center p-1 bg-white/5 rounded-lg group-hover:bg-white/10 transition-colors">
                         <AssetThumbnail
                           src={asset.thumbnailUrl}
@@ -2599,10 +2714,10 @@ export const ElementsPanel = () => {
                           className="w-full h-full object-contain"
                         />
                       </div>
-                      <span className="text-[8px] font-bold text-gray-400 group-hover:text-white truncate max-w-full mt-1.5">
+                      <span className="text-[10px] font-medium text-zinc-400 group-hover:text-white truncate max-w-full mt-1">
                         {asset.name.replace(' Logo', '')}
                       </span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               ) : (
@@ -2673,18 +2788,19 @@ export const ElementsPanel = () => {
               {trending3D.length > 0 ? (
                 <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
                   {trending3D.map((asset) => (
-                    <div
+                    <button
                       key={asset.id}
+                      type="button"
                       onClick={() => handleAssetClick(asset)}
+                      title={asset.name}
                       className="relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl overflow-hidden cursor-pointer flex items-center justify-center p-1.5 transition-all hover:scale-[1.05]"
                     >
-                      {renderBadge('3d')}
                       <AssetThumbnail
                         src={asset.thumbnailUrl}
                         alt={asset.name}
                         className="w-full h-full object-contain"
                       />
-                    </div>
+                    </button>
                   ))}
                 </div>
               ) : (
@@ -2714,18 +2830,19 @@ export const ElementsPanel = () => {
               {trendingStickers.length > 0 ? (
                 <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
                   {trendingStickers.map((asset) => (
-                    <div
+                    <button
                       key={asset.id}
+                      type="button"
                       onClick={() => handleAssetClick(asset)}
+                      title={asset.name}
                       className="relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-amber-500 rounded-xl overflow-hidden cursor-pointer flex items-center justify-center p-1.5 transition-all hover:scale-[1.05]"
                     >
-                      {renderBadge('gif')}
                       <AssetThumbnail
                         src={asset.thumbnailUrl}
                         alt={asset.name}
                         className="w-full h-full object-contain"
                       />
-                    </div>
+                    </button>
                   ))}
                 </div>
               ) : (
@@ -2755,18 +2872,19 @@ export const ElementsPanel = () => {
               {trendingIllustrations.length > 0 ? (
                 <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
                   {trendingIllustrations.map((asset) => (
-                    <div
+                    <button
                       key={asset.id}
+                      type="button"
                       onClick={() => handleAssetClick(asset)}
+                      title={asset.name}
                       className="relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-emerald-500 rounded-xl overflow-hidden cursor-pointer flex items-center justify-center p-1.5 transition-all hover:scale-[1.05]"
                     >
-                      {renderBadge('svg')}
                       <AssetThumbnail
                         src={asset.thumbnailUrl}
                         alt={asset.name}
                         className="w-full h-full object-contain"
                       />
-                    </div>
+                    </button>
                   ))}
                 </div>
               ) : (

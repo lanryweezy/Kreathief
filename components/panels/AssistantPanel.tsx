@@ -401,6 +401,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const [showOnlineEvalsModal, setShowOnlineEvalsModal] = useState(false);
   const [showMcpModal, setShowMcpModal] = useState(false);
   const [showAdvancedMenu, setShowAdvancedMenu] = useState(false);
+  const panelRootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('close-context-inspector'));
   }, []);
@@ -426,7 +427,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         setShowStylePicker(false);
         return;
       }
-      onClose?.();
+      // Only dismiss the Agent panel when focus is inside the panel (never hijack canvas Escape deselect)
+      const activeEl = document.activeElement;
+      if (panelRootRef.current && activeEl && panelRootRef.current.contains(activeEl)) {
+        onClose?.();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -555,9 +560,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   }, [thinkingLog]);
 
   useEffect(() => {
-    if (chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    const endNode = chatEndRef.current;
+    if (!endNode) {
+      return;
     }
+    const scrollParent = endNode.closest('.overflow-y-auto') as HTMLElement | null;
+    if (scrollParent) {
+      const distanceFromBottom = scrollParent.scrollHeight - scrollParent.scrollTop - scrollParent.clientHeight;
+      if (distanceFromBottom > 160 && streamingResponseText) {
+        return;
+      }
+    }
+    endNode.scrollIntoView({ behavior: streamingResponseText ? 'auto' : 'smooth' });
   }, [conversationHistory.length, isAnalyzing, streamingResponseText, streamingToolSteps.length]);
 
   useEffect(() => {
@@ -711,8 +725,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     });
   };
 
+  const draftRegistryModelId = useMemo(() => AI_MODELS.find((m) => m.category === 'fast')?.id || AI_MODELS[0]?.id, []);
+  const studioRegistryModelId = useMemo(() => AI_MODELS.find((m) => m.category !== 'fast')?.id || AI_MODELS[0]?.id, []);
+
   return (
-    <div className="flex flex-col h-full bg-[#0A0A0C] z-panel">
+    <div ref={panelRootRef} className="flex flex-col h-full bg-[#0A0A0C] z-panel">
       {/* Header */}
       <div className="px-4 py-3 border-b border-white/10 bg-[#101013]/95 backdrop-blur-xl flex items-center justify-between">
         <div className="flex items-center gap-2.5">
@@ -854,7 +871,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   type="button"
                   data-testid="agent-mode-draft"
                   onClick={() => {
-                    setSelectedAiModel?.('anthropic/claude-haiku-5.5');
+                    if (draftRegistryModelId) {
+                      setSelectedAiModel?.(draftRegistryModelId);
+                    }
                     setShowModelPicker(false);
                   }}
                   className={`px-2 py-1.5 rounded-lg text-left transition-colors ${
@@ -863,14 +882,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       : 'bg-white/[0.05] text-zinc-300 hover:bg-white/10'
                   }`}
                 >
-                  <div className="text-[10.5px] font-bold leading-tight">Draft Mode</div>
-                  <div className="text-[8.5px] opacity-75">Fast · Low Credits</div>
+                  <div className="text-[11px] font-bold leading-tight">Draft Mode</div>
+                  <div className="text-[10px] opacity-75">Fast · Low Credits</div>
                 </button>
                 <button
                   type="button"
                   data-testid="agent-mode-studio"
                   onClick={() => {
-                    setSelectedAiModel?.('anthropic/claude-opus-5.6');
+                    if (studioRegistryModelId) {
+                      setSelectedAiModel?.(studioRegistryModelId);
+                    }
                     setShowModelPicker(false);
                   }}
                   className={`px-2 py-1.5 rounded-lg text-left transition-colors ${
@@ -879,8 +900,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       : 'bg-white/[0.05] text-zinc-300 hover:bg-white/10'
                   }`}
                 >
-                  <div className="text-[10.5px] font-bold leading-tight">Studio Finish</div>
-                  <div className="text-[8.5px] opacity-75">Opus 5.6 · Max QA</div>
+                  <div className="text-[11px] font-bold leading-tight">Studio Finish</div>
+                  <div className="text-[10px] opacity-75">Flagship · Max QA</div>
                 </button>
               </div>
               <div
@@ -1334,7 +1355,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         {enhancedCritique && (
           <div className="space-y-3 p-3.5 rounded-2xl bg-[#101013] border border-white/10">
             <div className="flex items-center justify-between">
-              <h4 className="text-micro font-semibold text-zinc-400 uppercase tracking-widest">12-Dimension Audit</h4>
+              <div className="flex items-center gap-2">
+                <h4 className="text-micro font-semibold text-zinc-300 uppercase tracking-widest">12-Dimension Audit</h4>
+                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-mono text-zinc-400">
+                  {(enhancedCritique as any).source === 'ai' ? 'AI Critique' : 'Automatic Check'}
+                </span>
+              </div>
               <span
                 className={`text-base font-bold font-mono ${
                   enhancedCritique.overallScore >= 80

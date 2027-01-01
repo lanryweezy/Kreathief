@@ -17,7 +17,11 @@ export const CheckoutSuccessPage: React.FC = () => {
   const tier = params.get('tier') || 'pro_monthly';
 
   const tierLabelMap: Record<string, string> = {
-    credit_pack: '1,000 AI Credits Pack',
+    credit_topup_mini: 'Starter Top-Up (+200 AI Credits)',
+    credit_pack: 'Creator Credit Pack (+1,000 AI Credits)',
+    credit_topup_bulk: 'Studio Bulk Pack (+2,500 AI Credits)',
+    creator_weekly: 'Weekly Credit Pass (150 AI Credits)',
+    creator_monthly: '30-Day Credit Pass (600 AI Credits)',
     pro_monthly: 'Studio Pro (Monthly)',
     pro_annual: 'Studio Pro (Annual)',
     team_monthly: 'Team Studio (Monthly)',

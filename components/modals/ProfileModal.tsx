@@ -200,11 +200,13 @@ export const ProfileModal: React.FC = () => {
     };
     setUser(updatedUser);
 
+    let emailUpdateFailed = false;
     if (email && email.trim() !== user.email && !isGuest) {
       try {
         const { supabase } = await import('../../lib/supabase/client');
         const { error: emailErr } = await supabase.auth.updateUser({ email: email.trim() });
         if (emailErr) {
+          emailUpdateFailed = true;
           addToast(emailErr.message || 'Could not update account email.', 'error');
         } else {
           addToast('Confirmation link sent to your new email address.', 'info');
@@ -249,8 +251,10 @@ export const ProfileModal: React.FC = () => {
       }
     }
 
-    addToast('Profile & studio settings updated successfully!', 'success');
-    setShowProfileModal(false);
+    if (!emailUpdateFailed) {
+      addToast('Profile and studio settings updated.', 'success');
+      setShowProfileModal(false);
+    }
   };
 
   const handleChangePhoto = async () => {
@@ -342,11 +346,12 @@ export const ProfileModal: React.FC = () => {
                 return (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => setActiveTab(tab.id)}
                     className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                       isActive
-                        ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/25 font-bold'
-                        : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
+                        ? 'bg-white/[0.12] text-white border border-white/15 font-bold'
+                        : 'text-white/60 hover:text-white hover:bg-white/[0.05] border border-transparent'
                     }`}
                   >
                     <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-white/50'}`} />
@@ -359,19 +364,12 @@ export const ProfileModal: React.FC = () => {
 
           <div className="pt-4 border-t border-white/[0.06] mt-6 md:mt-0 flex flex-col gap-2">
             <button
+              type="button"
               onClick={handleGenerateRandomAvatar}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/70 hover:text-white text-[11px] font-semibold transition-colors border border-white/[0.05]"
             >
-              <Icons.RefreshCw className="w-3.5 h-3.5 text-brand-400" />
-              Randomize AI Avatar
-            </button>
-            <button
-              onClick={() => setShowProfileModal(false)}
-              aria-label="Close hub"
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-[11px] font-semibold transition-colors"
-            >
-              <Icons.X className="w-3.5 h-3.5" />
-              Close Hub
+              <Icons.RefreshCw className="w-3.5 h-3.5 text-zinc-300" />
+              Randomize Avatar
             </button>
           </div>
         </div>
@@ -402,29 +400,31 @@ export const ProfileModal: React.FC = () => {
 
             {/* Tab 1: General & Bio */}
             {activeTab === 'general' && (
-              <div className="space-y-5 animate-in fade-in duration-200">
+              <div className="space-y-5 animate-fade-in">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-name" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       Full Name
                     </label>
                     <input
+                      id="profile-name"
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white/35 transition-colors"
                       placeholder="Your name"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-email" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       Email Address
                     </label>
                     <input
+                      id="profile-email"
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white/35 transition-colors"
                       placeholder="your.email@example.com"
                     />
                   </div>
@@ -432,78 +432,84 @@ export const ProfileModal: React.FC = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-role" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       Professional Role / Title
                     </label>
                     <input
+                      id="profile-role"
                       type="text"
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white/35 transition-colors"
                       placeholder="e.g. Senior Creative Director"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-location" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       Location
                     </label>
                     <input
+                      id="profile-location"
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors"
-                      placeholder="e.g. San Francisco, CA"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white/35 transition-colors"
+                      placeholder="e.g. Lagos, NG"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                  <label htmlFor="profile-bio" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                     Creator Bio
                   </label>
                   <textarea
+                    id="profile-bio"
                     rows={3}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
-                    className="w-full bg-white/[0.04] border border-white/10 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors resize-none"
+                    className="w-full bg-white/[0.04] border border-white/10 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-white/35 transition-colors resize-none"
                     placeholder="Tell the community about your creative work and style..."
                   />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-white/[0.05]">
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-website" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       Website URL
                     </label>
                     <input
+                      id="profile-website"
                       type="text"
                       value={website}
                       onChange={(e) => setWebsite(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white/35 transition-colors"
                       placeholder="https://yourportfolio.com"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-twitter" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       Twitter / X Handle
                     </label>
                     <input
+                      id="profile-twitter"
                       type="text"
                       value={twitter}
                       onChange={(e) => setTwitter(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white/35 transition-colors"
                       placeholder="@creator_ai"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-linkedin" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       LinkedIn Profile
                     </label>
                     <input
+                      id="profile-linkedin"
                       type="text"
                       value={linkedin}
                       onChange={(e) => setLinkedin(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white/35 transition-colors"
                       placeholder="in/username"
                     />
                   </div>
@@ -513,16 +519,17 @@ export const ProfileModal: React.FC = () => {
 
             {/* Tab 2: Studio Settings */}
             {activeTab === 'preferences' && (
-              <div className="space-y-5 animate-in fade-in duration-200">
+              <div className="space-y-5 animate-fade-in">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label htmlFor="profile-autosave" className="text-[11px] font-semibold text-zinc-400 mb-1.5 block">
                       Auto-Save Interval
                     </label>
                     <select
+                      id="profile-autosave"
                       value={autoSaveInterval}
                       onChange={(e) => setAutoSaveInterval(Number(e.target.value))}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white/35 transition-colors"
                     >
                       <option value={1} className="bg-[#111113]">
                         Every 1 Minute
@@ -540,13 +547,17 @@ export const ProfileModal: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-white/50 uppercase tracking-widest mb-1.5 block">
+                    <label
+                      htmlFor="profile-default-format"
+                      className="text-[11px] font-semibold text-zinc-400 mb-1.5 block"
+                    >
                       Default Export Format
                     </label>
                     <select
+                      id="profile-default-format"
                       value={defaultFormat}
                       onChange={(e) => setDefaultFormat(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white/35 transition-colors"
                     >
                       <option value="png" className="bg-[#111113]">
                         PNG (Transparent, High Quality)
@@ -830,10 +841,11 @@ export const ProfileModal: React.FC = () => {
                   <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06]">
                     <div className="flex justify-between items-center text-xs font-bold mb-2">
                       <span className="text-white">
-                        Cloud Asset Storage ({projects.length} {projects.length === 1 ? 'project' : 'projects'})
+                        Local Browser &amp; Project Cache ({projects.length}{' '}
+                        {projects.length === 1 ? 'project' : 'projects'})
                       </span>
                       <span className="text-zinc-200 tabular-nums" data-testid="profile-storage-usage">
-                        {formattedUsedStorage} / {activePlanConfig.storageGb.toFixed(1)} GB
+                        {formattedUsedStorage} / {activePlanConfig.storageGb.toFixed(1)} GB plan quota
                       </span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
@@ -932,8 +944,9 @@ export const ProfileModal: React.FC = () => {
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSave}
-                className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-lg shadow-brand-600/25 transition-all"
+                className="px-6 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold transition-all"
               >
                 Save All Changes
               </button>

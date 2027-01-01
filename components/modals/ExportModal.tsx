@@ -173,6 +173,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [dpi, setDpi] = useState<number>(150);
   const [exportProgress, setExportProgress] = useState(0);
   const [showDevMode, setShowDevMode] = useState(false);
+  const showDevModeRef = useRef(false);
+  useEffect(() => {
+    showDevModeRef.current = showDevMode;
+  }, [showDevMode]);
   // Ensure default export filenames strictly adhere to safe character limits and fallback gracefully
   const sanitizeFilename = (name: string) =>
     name
@@ -212,7 +216,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   );
   const [bleed, setBleed] = useState<number>(8.5); // 3mm international print standard default
   const [cropMarks, setCropMarks] = useState(true);
-  const [outlineFonts, setOutlineFonts] = useState(true);
   const [autoUpscale, setAutoUpscale] = useState<boolean>(() => isProUser);
   const [iccStatus, setIccStatus] = useState(() => colorManagement.getStatus());
 
@@ -364,6 +367,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (showDevModeRef.current) {
+          return;
+        }
         onCloseRef.current();
         return;
       }
@@ -1317,25 +1323,41 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     await onExport('svg', 1, { width: currentSize.width, height: currentSize.height }, false, filename, [layer]);
   };
 
-  return (
+  const modalContent = (
     <div
       ref={modalRef}
       tabIndex={-1}
-      className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto outline-none"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto outline-none"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
     >
       <div
-        className="bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl max-w-5xl w-full overflow-hidden flex flex-col md:flex-row relative max-h-[82vh]"
+        className="bg-surface-dark-3 border border-white/10 rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden flex flex-col md:flex-row relative max-h-[88vh] md:max-h-[82vh]"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Sticky Header (fixes hidden title & floating close button overlap) */}
+        <div className="flex md:hidden items-center justify-between px-4 py-3 border-b border-white/10 bg-surface-dark-2 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <Icons.Download className="w-4 h-4 text-white" />
+            <h2 className="text-sm font-bold text-white tracking-tight">Export Design</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close export modal"
+            className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-200 flex items-center justify-center"
+          >
+            <Icons.X className="w-4 h-4" />
+          </button>
+        </div>
+
         <Button
           variant="ghost"
           size="icon"
           onClick={onClose}
-          className="absolute top-6 right-6 z-20 bg-white/5"
+          className="hidden md:flex absolute top-6 right-6 z-20 bg-white/5"
           id="close-export-modal"
           data-testid="close-export-modal"
           aria-label="Close modal"
@@ -1497,7 +1519,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       setVideoDuration(5);
                       setVideoFps(30);
                       setIsPrintMode(false);
-                      setActivePreset('story');
+                      setActivePreset('ig_story');
                     }}
                     className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border text-left transition-all cursor-pointer ${
                       format === 'mp4' && videoFps === 30
@@ -1506,7 +1528,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     }`}
                   >
                     <span className="block text-white">WhatsApp 9:16</span>
-                    <span className="block text-[9px] text-gray-400 font-normal">MP4 30fps</span>
+                    <span className="block text-[10px] text-gray-400 font-normal">MP4 30fps</span>
                   </button>
                   <button
                     type="button"
@@ -1516,7 +1538,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       setVideoDuration(5);
                       setVideoFps(60);
                       setIsPrintMode(false);
-                      setActivePreset('story');
+                      setActivePreset('ig_story');
                     }}
                     className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border text-left transition-all cursor-pointer ${
                       format === 'mp4' && videoFps === 60
@@ -1525,7 +1547,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     }`}
                   >
                     <span className="block text-white">IG Reel 60fps</span>
-                    <span className="block text-[9px] text-gray-400 font-normal">Smooth MP4</span>
+                    <span className="block text-[10px] text-gray-400 font-normal">Smooth MP4</span>
                   </button>
                   <button
                     type="button"
@@ -2102,21 +2124,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     </div>
                   </div>
 
-                  {/* Outline Fonts for Print-Shop Safety */}
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-bold text-white mb-0.5">Outline Fonts (PDF/X Safe)</h4>
-                      <p className="text-micro text-muted-light">
-                        Prevent missing-font errors at physical print &amp; packaging shops
-                      </p>
-                    </div>
-                    <Toggle
-                      checked={outlineFonts}
-                      onChange={(checked) => setOutlineFonts(checked)}
-                      ariaLabel="Toggle Outline Fonts"
-                    />
-                  </div>
-
                   {/* Crop Marks */}
                   <div className="flex items-center justify-between">
                     <div>
@@ -2580,4 +2587,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         )}
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

@@ -58,6 +58,7 @@ export const AuthCallback: React.FC = () => {
         addToast('Signed in with Google.', 'success');
         navigate(targetRoute, { replace: true });
       } else {
+        addToast('Sign-in session expired or was cancelled. Please sign in again.', 'info');
         navigate('/auth');
       }
     };

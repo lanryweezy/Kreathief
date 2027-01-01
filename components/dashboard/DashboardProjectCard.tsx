@@ -8,6 +8,7 @@ interface DashboardProjectCardProps {
   project: Project;
   isSelected: boolean;
   isEditing: boolean;
+  isDuplicating?: boolean;
   newName: string;
   isMenuOpen: boolean;
   onOpen: (project: Project) => void;
@@ -26,6 +27,7 @@ export const DashboardProjectCard: React.FC<DashboardProjectCardProps> = React.m
     project,
     isSelected,
     isEditing,
+    isDuplicating = false,
     newName,
     isMenuOpen,
     onOpen,
@@ -41,19 +43,38 @@ export const DashboardProjectCard: React.FC<DashboardProjectCardProps> = React.m
     return (
       <motion.div
         layout
+        role="button"
+        tabIndex={0}
+        aria-label={`Open project ${project.name}`}
         data-testid={`project-card-${project.id}`}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         onClick={() => onOpen(project)}
+        onKeyDown={(e) => {
+          if (isEditing) {
+            return;
+          }
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onOpen(project);
+          }
+        }}
         className={`group bg-surface-dark-2 border rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${isSelected ? 'border-white ring-2 ring-white/40' : 'border-white/5 hover:border-white/25'}`}
       >
         <div className="aspect-[16/10] bg-surface-dark-3 relative overflow-hidden">
-          <div className="absolute top-3 left-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div
+            className={`absolute top-3 left-3 z-20 transition-opacity ${
+              isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+            }`}
+          >
             <button
+              type="button"
+              aria-label={isSelected ? `Deselect ${project.name}` : `Select ${project.name}`}
+              aria-pressed={isSelected}
               onClick={(e) => onToggleSelect(e, project.id)}
-              className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${isSelected ? 'bg-brand-500 border-brand-500 opacity-100' : 'bg-black/50 border-white/30 hover:border-white'}`}
+              className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${isSelected ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/60 border-white/35 hover:border-white text-white'}`}
             >
-              {isSelected && <Icons.Check className="w-3 h-3 text-white" />}
+              {isSelected && <Icons.Check className="w-3 h-3" />}
             </button>
           </div>
           <div className="absolute top-3 right-3 z-10">
@@ -116,7 +137,7 @@ export const DashboardProjectCard: React.FC<DashboardProjectCardProps> = React.m
                     data-testid="save-rename-btn"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => void onRenameCommit(project.id)}
-                    className="px-2 h-7 rounded bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-semibold shrink-0"
+                    className="px-2 h-7 rounded bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-semibold shrink-0"
                   >
                     Save
                   </button>
@@ -127,7 +148,7 @@ export const DashboardProjectCard: React.FC<DashboardProjectCardProps> = React.m
             </div>
             <div className="text-xs text-muted">{new Date(project.updatedAt).toLocaleDateString()}</div>
           </div>
-          <div className="relative group/menu ml-2">
+          <div className="relative ml-2" onPointerDown={(e) => e.stopPropagation()}>
             <button
               type="button"
               aria-label="Project options"
@@ -137,36 +158,33 @@ export const DashboardProjectCard: React.FC<DashboardProjectCardProps> = React.m
             >
               <Icons.MoreHorizontal className="w-4 h-4" />
             </button>
-            <div
-              className={`absolute bottom-full right-0 mb-1 w-32 bg-surface-dark-2 border border-white/10 rounded-lg shadow-xl transition-all z-20 overflow-hidden ${
-                isMenuOpen
-                  ? 'opacity-100 visible'
-                  : 'opacity-0 invisible group-hover/menu:opacity-100 group-hover/menu:visible'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={(e) => onStartRename(e, project)}
-                className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                onClick={(e) => onDuplicate(e, project)}
-                className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
-              >
-                Duplicate
-              </button>
-              <div className="h-px bg-white/10 w-full" />
-              <button
-                type="button"
-                onClick={(e) => onDelete(e, project.id)}
-                className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 hover:text-red-300"
-              >
-                Delete
-              </button>
-            </div>
+            {isMenuOpen && (
+              <div className="absolute bottom-full right-0 mb-1 w-36 bg-surface-dark-2 border border-white/10 rounded-xl shadow-2xl z-20 overflow-hidden animate-fade-in">
+                <button
+                  type="button"
+                  onClick={(e) => onStartRename(e, project)}
+                  className="w-full text-left px-3 py-2 text-xs text-gray-200 hover:bg-white/10 hover:text-white"
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  disabled={isDuplicating}
+                  onClick={(e) => onDuplicate(e, project)}
+                  className="w-full text-left px-3 py-2 text-xs text-gray-200 hover:bg-white/10 hover:text-white disabled:opacity-50"
+                >
+                  {isDuplicating ? 'Duplicating...' : 'Duplicate'}
+                </button>
+                <div className="h-px bg-white/10 w-full" />
+                <button
+                  type="button"
+                  onClick={(e) => onDelete(e, project.id)}
+                  className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 hover:text-red-300"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </motion.div>

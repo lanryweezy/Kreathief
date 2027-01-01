@@ -51,8 +51,9 @@ export const Dropdown: React.FC<DropdownProps> = ({
       // Determine if should go up or down
       const shouldGoUp = spaceBelow < dropdown.height && spaceAbove > spaceBelow;
 
-      // Calculate top position
-      const top = shouldGoUp ? anchor.top - dropdown.height - offset : anchor.bottom + offset;
+      // Calculate clamped top position so tall popovers never clip off the top or bottom edge
+      const rawTop = shouldGoUp ? anchor.top - dropdown.height - offset : anchor.bottom + offset;
+      const top = Math.max(8, Math.min(rawTop, Math.max(8, viewportHeight - dropdown.height - 8)));
 
       // Calculate left position based on alignment
       let left: number;

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
@@ -711,9 +712,9 @@ export const LaunchDropModal: React.FC<LaunchDropModalProps> = ({
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -723,11 +724,12 @@ export const LaunchDropModal: React.FC<LaunchDropModalProps> = ({
     >
       <div
         ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="1-Click Launch Drop Studio"
+        aria-label={mode === 'ad-batch' ? 'Static Ad Batch Studio' : '1-Click Launch Drop Studio'}
         data-testid="launch-drop-modal"
-        className="w-full max-w-6xl max-h-[92vh] rounded-2xl bg-[#0C0C0F] border border-white/12 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-6xl max-h-[92vh] rounded-2xl bg-[#0C0C0F] border border-white/12 shadow-2xl flex flex-col overflow-hidden outline-none"
       >
         {/* Top Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-white/[0.08] bg-[#0F0F13]">
@@ -1491,4 +1493,6 @@ export const LaunchDropModal: React.FC<LaunchDropModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

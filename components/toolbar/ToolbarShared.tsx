@@ -190,12 +190,14 @@ export const IconButton = React.memo(
         className = '',
         'aria-label': ariaLabel,
         'data-testid': dataTestId,
+        ...rest
       }: any,
       ref: React.ForwardedRef<HTMLButtonElement>
     ) => {
       const resolvedTitle = shortcut && title && !String(title).includes(shortcut) ? `${title} (${shortcut})` : title;
       return (
         <button
+          {...rest}
           ref={ref}
           type="button"
           onClick={onClick}
@@ -224,10 +226,28 @@ export const IconButton = React.memo(
   )
 );
 
+function formatNumericDisplay(val: number, step: number): string {
+  if (!Number.isFinite(val)) {
+    return '0';
+  }
+  if (step < 1) {
+    return String(Number(val.toFixed(2)));
+  }
+  return String(Math.round(val));
+}
+
 export const NumberInput = React.memo(({ value, onChange, title, icon: Icon, unit = '', onFocus, step = 1 }: any) => {
   const [isScrubbing, setIsScrubbing] = React.useState(false);
+  const [isFocused, setIsFocused] = React.useState(false);
+  const [draft, setDraft] = React.useState(() => formatNumericDisplay(Number(value), step));
   const scrubRef = React.useRef<{ startX: number; startVal: number } | null>(null);
   const iconRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!isFocused) {
+      setDraft(formatNumericDisplay(Number(value), step));
+    }
+  }, [value, step, isFocused]);
 
   const handleMouseDown = React.useCallback(
     (e: React.MouseEvent) => {
@@ -241,6 +261,7 @@ export const NumberInput = React.memo(({ value, onChange, title, icon: Icon, uni
         }
         const dx = me.clientX - scrubRef.current.startX;
         const newVal = scrubRef.current.startVal + dx * step;
+        setDraft(formatNumericDisplay(newVal, step));
         onChange({ target: { value: newVal } } as any);
       };
 
@@ -262,12 +283,12 @@ export const NumberInput = React.memo(({ value, onChange, title, icon: Icon, uni
 
   return (
     <div
-      className={`flex items-center gap-1.5 px-2 py-1 bg-black/20 border border-white/10 rounded-lg hover:border-brand-500/50 hover:bg-black/30 transition-all focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 group/input relative ${isScrubbing ? 'ring-1 ring-brand-500/50 bg-black/40' : ''}`}
+      className={`flex items-center gap-1.5 px-2 py-1 bg-black/20 border border-white/10 rounded-lg hover:border-white/30 hover:bg-black/30 transition-all focus-within:border-white/50 focus-within:ring-1 focus-within:ring-white/30 group/input relative ${isScrubbing ? 'ring-1 ring-white/40 bg-black/40' : ''}`}
       title={title}
     >
       {isScrubbing && (
         <div className="absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-gray-900 text-white text-[10px] font-mono rounded-md border border-gray-700 shadow-lg z-50 whitespace-nowrap pointer-events-none">
-          {Math.round(value)}
+          {formatNumericDisplay(Number(value), step)}
         </div>
       )}
       {Icon && (
@@ -283,21 +304,34 @@ export const NumberInput = React.memo(({ value, onChange, title, icon: Icon, uni
         </div>
       )}
       <input
-        type="text" // Change to text to allow math expressions
+        type="text"
         inputMode="decimal"
         aria-label={title}
         className="w-12 bg-transparent text-xs text-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-mono"
-        defaultValue={Math.round(value)}
-        key={value} // Force re-render when external value changes
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
         onFocus={(e) => {
-          e.currentTarget.select(); // Auto-select on focus for #13
+          setIsFocused(true);
+          e.currentTarget.select();
           onFocus?.(e);
         }}
-        onBlur={onBlur}
-        onKeyDown={onKeyDown}
+        onBlur={(e) => {
+          setIsFocused(false);
+          onBlur(e);
+        }}
+        onKeyDown={(e) => {
+          onKeyDown(e);
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            const delta = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? step * 10 : step);
+            const cur = parseFloat(draft);
+            if (!isNaN(cur)) {
+              setDraft(formatNumericDisplay(cur + delta, step));
+            }
+          }
+        }}
       />
       {unit && (
-        <span className="text-[9px] text-gray-500 uppercase font-bold" aria-hidden="true">
+        <span className="text-[10px] text-zinc-500 uppercase font-semibold" aria-hidden="true">
           {unit}
         </span>
       )}
@@ -308,18 +342,26 @@ export const NumberInput = React.memo(({ value, onChange, title, icon: Icon, uni
 export const CompactInput = React.memo(
   ({ value, onChange, min, max, label, title, width = 'w-12', step = 1, onFocus }: any) => {
     const id = React.useMemo(() => `compact-input-${crypto.randomUUID().substring(0, 9)}`, []);
+    const [isFocused, setIsFocused] = React.useState(false);
+    const [draft, setDraft] = React.useState(() => formatNumericDisplay(Number(value), step));
+
+    React.useEffect(() => {
+      if (!isFocused) {
+        setDraft(formatNumericDisplay(Number(value), step));
+      }
+    }, [value, step, isFocused]);
 
     const { onKeyDown, onBlur } = useMathInputHandlers({ value, onChange, step, min, max });
 
     return (
       <div
         title={title}
-        className="flex items-center gap-1.5 bg-black/20 border border-white/10 rounded-lg px-2 py-1 hover:border-brand-500/50 hover:bg-black/30 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 focus-within:bg-black/40 transition-all group"
+        className="flex items-center gap-1.5 bg-black/20 border border-white/10 rounded-lg px-2 py-1 hover:border-white/30 hover:bg-black/30 focus-within:border-white/50 focus-within:ring-1 focus-within:ring-white/30 focus-within:bg-black/40 transition-all group"
       >
         {label && (
           <label
             htmlFor={id}
-            className="text-[9px] font-bold text-gray-500 group-focus-within:text-brand-600 select-none cursor-pointer"
+            className="text-[10px] font-semibold text-zinc-400 group-focus-within:text-white select-none cursor-pointer"
           >
             {label}
           </label>
@@ -334,14 +376,28 @@ export const CompactInput = React.memo(
           data-testid={`compact-input-${label ? label.toLowerCase() : 'field'}`}
           aria-label={title || label}
           className={`bg-transparent text-[11px] text-white outline-none font-mono text-center no-spinner ${width}`}
-          defaultValue={Math.round(value)}
-          key={value}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
           onFocus={(e) => {
+            setIsFocused(true);
             e.currentTarget.select();
             onFocus?.(e);
           }}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur(e);
+          }}
+          onKeyDown={(e) => {
+            onKeyDown(e);
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              const delta = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? step * 10 : step);
+              const cur = parseFloat(draft);
+              if (!isNaN(cur)) {
+                const next = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, cur + delta));
+                setDraft(formatNumericDisplay(next, step));
+              }
+            }
+          }}
         />
       </div>
     );

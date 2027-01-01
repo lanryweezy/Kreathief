@@ -65,7 +65,6 @@ import { AriaLiveAnnouncer } from './ui/AriaLiveAnnouncer';
 import { analyticsService } from '../services/analyticsService';
 import { computeAutoLayout } from '../utils/autoLayout';
 import { useShakeToUndo } from '../hooks/useShakeToUndo';
-const MobileToolbar = React.lazy(() => import('./MobileToolbar').then((m) => ({ default: m.MobileToolbar })));
 const MobileContextMenu = React.lazy(() =>
   import('./MobileContextMenu').then((m) => ({ default: m.MobileContextMenu }))
 );
@@ -248,6 +247,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   const [showExport, setShowExport] = useState(false);
   const [showCoverCheck, setShowCoverCheck] = useState(false);
   const [showHumanize, setShowHumanize] = useState(false);
+  const [showViewMenu, setShowViewMenu] = useState(false);
+  const viewMenuRef = useRef<HTMLDivElement>(null);
+  const previousNonMockupTabRef = useRef<NavTab>(NavTab.TEMPLATES);
   const [showCarouselStudio, setShowCarouselStudio] = useState(false);
   const [showLaunchDrop, setShowLaunchDrop] = useState(false);
   const [launchDropMode, setLaunchDropMode] = useState<'launch-drop' | 'ad-batch'>('launch-drop');
@@ -264,6 +266,36 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const lastAutoLayoutSigRef = useRef<string>('');
+
+  // Remember the last non-mockup tab so closing full-screen Mockups returns to it cleanly
+  useEffect(() => {
+    if (activeTab !== NavTab.MOCKUP) {
+      previousNonMockupTabRef.current = activeTab;
+    }
+  }, [activeTab]);
+
+  // Dismiss bottom-right View popover on outside click or Escape
+  useEffect(() => {
+    if (!showViewMenu) {
+      return;
+    }
+    const handlePointerDown = (e: MouseEvent) => {
+      if (viewMenuRef.current && !viewMenuRef.current.contains(e.target as Node)) {
+        setShowViewMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowViewMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showViewMenu]);
 
   // Memoize artboards signature to prevent unnecessary re-renders (React #185 fix)
   const artboardsSignature = useMemo(() => {
@@ -826,9 +858,13 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               <ContextSmartPropertiesRail onOpenNewCustomSize={() => setShowCreateProjectModal(true)} />
             </React.Suspense>
 
-            <div className="hidden md:flex absolute bottom-4 right-4 z-floating-bar items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
-              <div className="flex items-center px-1 gap-0.5">
+            <div
+              ref={viewMenuRef}
+              className="hidden md:flex absolute bottom-4 right-4 z-floating-bar items-center smoked-glass rounded-full p-1 shadow-2xl"
+            >
+              <div className="flex items-center px-0.5 gap-0.5">
                 <button
+                  type="button"
                   onClick={() => {
                     const state = useStore.getState();
                     const viewportEl =
@@ -851,7 +887,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                     state.setZoom(nextZoom);
                     state.setPanOffset(nextPan);
                   }}
-                  className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors flex items-center justify-center"
+                  className="w-7 h-7 hover:bg-white/10 rounded-full text-zinc-400 hover:text-white transition-colors flex items-center justify-center"
                   title="Zoom Out (Ctrl+-)"
                   aria-label="Zoom Out"
                 >
@@ -911,10 +947,11 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                       }
                     }
                   }}
-                  className="px-1 py-1 w-[46px] text-center text-[11px] font-bold text-gray-300 font-mono bg-transparent border border-transparent rounded outline-none focus:border-brand-500 focus:bg-white/5 focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-white/5 transition-colors"
+                  className="px-1 py-0.5 w-[46px] text-center text-[11px] font-semibold text-zinc-200 font-mono bg-transparent border border-transparent rounded-md outline-none focus:border-white/30 focus:bg-white/5 hover:bg-white/5 transition-colors"
                   title="Zoom Level (Ctrl+0 for 100%)"
                 />
                 <button
+                  type="button"
                   onClick={() => {
                     const state = useStore.getState();
                     const viewportEl =
@@ -937,7 +974,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                     state.setZoom(nextZoom);
                     state.setPanOffset(nextPan);
                   }}
-                  className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors flex items-center justify-center"
+                  className="w-7 h-7 hover:bg-white/10 rounded-full text-zinc-400 hover:text-white transition-colors flex items-center justify-center"
                   title="Zoom In (Ctrl++)"
                   aria-label="Zoom In"
                 >
@@ -945,10 +982,11 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 </button>
               </div>
 
-              <div className="w-px h-5 bg-white/10 mx-1.5" />
+              <div className="w-px h-4 bg-white/10 mx-1" />
 
-              <div className="flex items-center gap-1 px-1">
+              <div className="flex items-center gap-0.5 px-0.5">
                 <button
+                  type="button"
                   onClick={() => {
                     const state = useStore.getState();
                     const abs = state.artboards || [];
@@ -982,13 +1020,14 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                     state.setZoom(fitZoom);
                     state.setPanOffset(pan);
                   }}
-                  className="px-2.5 py-1.5 text-[10px] font-bold text-gray-400 hover:bg-white/10 hover:text-white rounded-lg transition-colors"
+                  className="px-2.5 h-7 text-[11px] font-semibold text-zinc-300 hover:bg-white/10 hover:text-white rounded-full transition-colors"
                   title="Fit All to Screen (Shift+1)"
                 >
                   Fit
                 </button>
                 {selectedLayerIds.length > 0 && (
                   <button
+                    type="button"
                     onClick={() => {
                       const state = useStore.getState();
                       const worldSelected: Layer[] = [];
@@ -1014,7 +1053,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                       state.setZoom(fitZoom);
                       state.setPanOffset(pan);
                     }}
-                    className="px-2.5 py-1.5 text-[10px] font-bold text-gray-400 hover:bg-white/10 hover:text-white rounded-lg transition-colors"
+                    className="px-2.5 h-7 text-[11px] font-semibold text-zinc-300 hover:bg-white/10 hover:text-white rounded-full transition-colors"
                     title="Zoom to Selection (Shift+2)"
                   >
                     Sel
@@ -1022,75 +1061,137 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 )}
               </div>
 
-              <div className="w-px h-5 bg-white/10 mx-1.5" />
+              <div className="w-px h-4 bg-white/10 mx-1" />
 
-              <div className="flex items-center gap-1.5 px-1">
+              {/* Unified View & Studio Checks Popover */}
+              <div className="relative">
                 <button
-                  onClick={() => {
-                    const state = useStore.getState();
-                    state.setShowGrid(!state.showGrid);
-                  }}
-                  className={`p-2 rounded-lg transition-all flex items-center justify-center ${showGrid ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:bg-white/10 hover:text-white'}`}
-                  title={showGrid ? 'Hide Grid' : 'Show Grid'}
-                  aria-pressed={showGrid}
-                >
-                  <Icons.Grid className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => {
-                    const state = useStore.getState();
-                    state.setShowRulers(!state.showRulers);
-                  }}
-                  className={`p-2 rounded-lg transition-all flex items-center justify-center ${showRulers ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:bg-white/10 hover:text-white'}`}
-                  title="Toggle Rulers"
-                  aria-pressed={showRulers}
-                >
-                  <Icons.Layout className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => {
-                    const state = useStore.getState();
-                    state.setShowMotionTimeline(!state.showMotionTimeline);
-                  }}
-                  className="p-2 rounded-lg transition-all flex items-center justify-center text-zinc-400 hover:bg-white/10 hover:text-white"
-                  title="Toggle Motion Timeline"
-                  aria-label="Toggle Motion Timeline"
-                >
-                  <Icons.Play className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => setShowCoverCheck(true)}
-                  className={`px-2 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-[10px] font-bold ${
-                    showCoverCheck
-                      ? 'bg-white text-zinc-950 shadow-sm'
+                  type="button"
+                  onClick={() => setShowViewMenu((prev) => !prev)}
+                  aria-expanded={showViewMenu}
+                  aria-label="Canvas view options and studio checks"
+                  className={`h-7 min-w-[68px] px-3 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors overflow-hidden ${
+                    showViewMenu || showGrid || showRulers || showHumanize || showCoverCheck
+                      ? 'bg-[#F4F4F5] text-[#09090B]'
                       : 'text-zinc-300 hover:bg-white/10 hover:text-white'
                   }`}
-                  title="Streaming Album Cover & 64px Thumbnail Check"
-                  aria-label="Open Streaming Album Cover Check"
-                  data-testid="open-album-cover-check"
                 >
-                  <Icons.Disc className="w-3.5 h-3.5" />
-                  <span className="hidden lg:inline">Cover Check</span>
+                  <span className="relative block h-[16px] w-[32px] overflow-hidden">
+                    <span
+                      className={`absolute inset-0 flex items-center justify-center transition-all duration-200 ${
+                        showViewMenu ? '-translate-y-4 opacity-0' : 'translate-y-0 opacity-100'
+                      }`}
+                    >
+                      View
+                    </span>
+                    <span
+                      className={`absolute inset-0 flex items-center justify-center transition-all duration-200 ${
+                        showViewMenu ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
+                      }`}
+                    >
+                      Done
+                    </span>
+                  </span>
                 </button>
-                <button
-                  onClick={() => setShowHumanize((prev) => !prev)}
-                  className={`px-2 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-[10px] font-bold ${
-                    showHumanize
-                      ? 'bg-amber-300 text-zinc-950 shadow-sm'
-                      : 'text-amber-200 hover:bg-white/10 hover:text-white'
-                  }`}
-                  title="Humanize / Anti-Slop 2027 (Micro-Jitter, Riso Ink Offset & Paper Grain)"
-                  aria-label="Toggle Humanize Analog Controls"
-                  data-testid="open-humanize-analog"
-                >
-                  <Icons.Magic className="w-3.5 h-3.5" />
-                  <span className="hidden lg:inline">Humanize</span>
-                </button>
+
+                {showViewMenu && (
+                  <div className="absolute bottom-full right-0 mb-2.5 w-60 smoked-glass rounded-2xl p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.7)] space-y-0.5 animate-fade-in">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const state = useStore.getState();
+                        state.setShowGrid(!state.showGrid);
+                      }}
+                      aria-pressed={showGrid}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icons.Grid className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Snap Grid</span>
+                      </span>
+                      <span
+                        className={`text-[11px] font-mono ${showGrid ? 'text-white font-semibold' : 'text-zinc-500'}`}
+                      >
+                        {showGrid ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const state = useStore.getState();
+                        state.setShowRulers(!state.showRulers);
+                      }}
+                      aria-pressed={showRulers}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icons.Layout className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Rulers &amp; Guides</span>
+                      </span>
+                      <span
+                        className={`text-[11px] font-mono ${showRulers ? 'text-white font-semibold' : 'text-zinc-500'}`}
+                      >
+                        {showRulers ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const state = useStore.getState();
+                        state.setShowMotionTimeline(!state.showMotionTimeline);
+                        setShowViewMenu(false);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icons.Play className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Motion Timeline</span>
+                      </span>
+                      <span className="text-[11px] font-mono text-zinc-500">Toggle</span>
+                    </button>
+
+                    <div className="my-1 border-t border-white/[0.08]" />
+
+                    <button
+                      type="button"
+                      data-testid="open-album-cover-check"
+                      onClick={() => {
+                        setShowViewMenu(false);
+                        setShowCoverCheck(true);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icons.Disc className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Streaming Cover Check</span>
+                      </span>
+                      <span className="text-[11px] font-mono text-zinc-500">64px</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="open-humanize-analog"
+                      onClick={() => {
+                        setShowViewMenu(false);
+                        setShowHumanize((prev) => !prev);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-amber-200 hover:bg-white/[0.08] transition-colors"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icons.Magic className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Humanize Analog FX</span>
+                      </span>
+                      <span className="text-[11px] font-mono text-amber-300/80">{showHumanize ? 'ON' : '2027'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
             {activeTab === NavTab.MOCKUP && (
-              <div className="fixed inset-0 z-modal md:absolute md:inset-0 md:z-panel-overlay bg-surface-dark-2 flex flex-col md:flex-row animate-in fade-in slide-in-from-right duration-300">
+              <div className="fixed inset-0 z-modal md:absolute md:inset-0 md:z-panel-overlay bg-surface-dark-2 flex flex-col md:flex-row animate-fade-in">
                 <div className="flex-1 relative overflow-hidden flex flex-col md:flex-row">
                   <React.Suspense
                     fallback={
@@ -1102,7 +1203,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                     <MockupPanel
                       onExportForMockup={() => handleExportDataUrl({ transparentForMockup: true })}
                       variant="full"
-                      onClose={() => useStore.getState().setActiveTab(NavTab.TEMPLATES)}
+                      onClose={() =>
+                        useStore.getState().setActiveTab(previousNonMockupTabRef.current || NavTab.TEMPLATES)
+                      }
                     />
                   </React.Suspense>
                 </div>
@@ -1213,32 +1316,27 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               }
               haptics.selection();
             }}
+            onAddText={() => {
+              useStore.getState().addTextLayer();
+              haptics.success();
+            }}
+            onAddShape={(shape) => {
+              useStore.getState().addShapeLayer(shape);
+              haptics.success();
+            }}
+            onAddImage={() => {
+              useStore.getState().setActiveTab(NavTab.MEDIA);
+              setIsBottomSheetOpen(true);
+              haptics.light();
+            }}
+            onDraw={() => {
+              useStore.getState().setPenMode(true);
+              useStore.getState().setActiveTab(NavTab.DRAW);
+              haptics.light();
+            }}
           />
 
           {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && <MobileTransformController />}
-
-          {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && (
-            <MobileToolbar
-              onAddText={() => {
-                useStore.getState().addTextLayer();
-                haptics.success();
-              }}
-              onAddShape={(shape) => {
-                useStore.getState().addShapeLayer(shape);
-                haptics.success();
-              }}
-              onAddImage={() => {
-                useStore.getState().setActiveTab(NavTab.MEDIA);
-                setIsBottomSheetOpen(true);
-                haptics.light();
-              }}
-              onDraw={() => {
-                useStore.getState().setPenMode(true);
-                useStore.getState().setActiveTab(NavTab.DRAW);
-                haptics.light();
-              }}
-            />
-          )}
 
           {contextMenuLayerId && (
             <MobileContextMenu

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Icons } from '../../constants';
 
@@ -24,9 +25,9 @@ const faqs = [
       'Kreathief is a web-based platform that requires an internet connection for AI features and cloud sync. However, your work is automatically saved and you can continue editing existing projects with limited connectivity.',
   },
   {
-    question: 'How does real-time collaboration work?',
+    question: 'How do reviews and team collaboration work?',
     answer:
-      'Invite team members to your workspace and see their cursors, edits, and comments in real-time. No more sending files back and forth. Everyone works on the same canvas simultaneously with zero conflicts.',
+      'Today you can share any project via a one-click review link so clients and teammates can inspect layouts, drop pinned canvas comments, and mark approvals. Live multi-cursor Team Studio editing and shared role permissions are actively in development.',
   },
   {
     question: 'Can I import my existing design files?',
@@ -65,9 +66,9 @@ export const FAQSection: React.FC = () => {
           </motion.h2>
           <p className="text-gray-400 font-medium text-lg max-w-2xl mx-auto">
             Everything you need to know about Kreathief. Can't find what you're looking for?{' '}
-            <a href="/contact" className="text-purple-400 hover:text-purple-300 underline">
+            <Link to="/contact" className="text-purple-400 hover:text-purple-300 underline">
               Chat with us
-            </a>
+            </Link>
             .
           </p>
         </div>
@@ -119,21 +120,21 @@ export const FAQSection: React.FC = () => {
           <p>
             Kreathief runs natively in modern browsers so teams can design, iterate, and export without heavy desktop
             installs. Explore specialized workflows in our{' '}
-            <a href="/tools" className="text-purple-400 hover:text-purple-300 underline">
+            <Link to="/tools" className="text-purple-400 hover:text-purple-300 underline">
               creative tools directory
-            </a>
+            </Link>
             , chain multi-step pipelines in the{' '}
-            <a href="/node" className="text-purple-400 hover:text-purple-300 underline">
+            <Link to="/node" className="text-purple-400 hover:text-purple-300 underline">
               Kreathief Node Engine
-            </a>
+            </Link>
             , compare{' '}
             <a href="#pricing" className="text-purple-400 hover:text-purple-300 underline">
               Free and Pro plans
             </a>
             , or read product updates on the{' '}
-            <a href="/blog" className="text-purple-400 hover:text-purple-300 underline">
+            <Link to="/blog" className="text-purple-400 hover:text-purple-300 underline">
               Kreathief Blog
-            </a>
+            </Link>
             .
           </p>
           <p>

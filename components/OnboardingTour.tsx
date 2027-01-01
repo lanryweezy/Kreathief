@@ -45,7 +45,7 @@ const DESKTOP_STEPS: OnboardingStep[] = [
     tip: 'Select a layer for quick floating actions',
   },
   {
-    title: 'Short Review Links & Live Presence',
+    title: 'Short Review Links & Pin Comments',
     description:
       'Generate a /r/ short review link with optional password and expiry. Clients drop numbered pins on the artwork and approve for print.',
     Icon: Icons.Users,
@@ -105,7 +105,8 @@ export const OnboardingTour: React.FC = () => {
   });
 
   const isEditorRoute = location.pathname.startsWith('/editor') || location.pathname.startsWith('/studio');
-  const isBusyOrPopulated = agentStatus !== 'idle' || agentVariantsCount > 0 || layerCount > 0;
+  const isAgentBusy = agentStatus !== 'idle' || agentVariantsCount > 0;
+  const isBusyOrPopulated = isAgentBusy || layerCount > 0;
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -114,10 +115,29 @@ export const OnboardingTour: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isBusyOrPopulated && visible) {
+    if (isAgentBusy && visible) {
       setVisible(false);
     }
-  }, [isBusyOrPopulated, visible]);
+  }, [isAgentBusy, visible]);
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        localStorage.setItem(STORAGE_KEY, 'true');
+        localStorage.setItem(LEGACY_MOBILE_KEY, 'true');
+        for (const k of EXTRA_SEEN_KEYS) {
+          localStorage.setItem(k, 'true');
+        }
+        setVisible(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible]);
 
   useEffect(() => {
     if (!isEditorRoute || isBusyOrPopulated) {
@@ -184,14 +204,14 @@ export const OnboardingTour: React.FC = () => {
     }
   };
 
-  if (activeTab === 'MOCKUP' || isBusyOrPopulated) {
+  if (activeTab === 'MOCKUP' || (isAgentBusy && !visible)) {
     return null;
   }
 
   return (
     <div
       data-testid="unified-onboarding-tour"
-      className="fixed bottom-[116px] md:bottom-5 left-1/2 -translate-x-1/2 z-[200] w-[340px] max-w-[calc(100vw-24px)] pointer-events-none"
+      className="fixed bottom-[82px] md:bottom-5 left-1/2 -translate-x-1/2 z-[200] w-[340px] max-w-[calc(100vw-24px)] pointer-events-none"
     >
       <AnimatePresence>
         {visible && (

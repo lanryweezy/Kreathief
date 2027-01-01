@@ -1204,46 +1204,17 @@ export const Features: React.FC = () => {
               >
                 <div className="relative z-10 max-w-md">
                   <h3 className="text-2xl sm:text-4xl font-black text-white tracking-tight mb-3 drop-shadow-[0_4px_16px_rgba(0,0,0,1)]">
-                    Multiplayer Without Conflict
+                    Shareable Client Proof &amp; Pin Reviews
                   </h3>
                   <p className="text-neutral-200 text-sm sm:text-base leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                    Work live with 50+ designers on the exact same artboard. Live cursor paths, instant layer locks, and
-                    millisecond sync without version mess.
+                    Send one-click review links where clients drop pinned comments and approve layouts directly on the
+                    artboard. Live multi-cursor Team Studio sync is on our roadmap.
                   </p>
                 </div>
 
-                <div className="relative z-10 flex items-center gap-3">
-                  <div className="flex -space-x-2">
-                    <img
-                      src="/images/avatar_1_1772614969136.webp"
-                      alt="Collaborator 1"
-                      width="32"
-                      height="32"
-                      loading="lazy"
-                      decoding="async"
-                      className="w-8 h-8 rounded-full border-2 border-black object-cover shadow-md"
-                    />
-                    <img
-                      src="/images/avatar_2_1772614992003.webp"
-                      alt="Collaborator 2"
-                      width="32"
-                      height="32"
-                      loading="lazy"
-                      decoding="async"
-                      className="w-8 h-8 rounded-full border-2 border-black object-cover shadow-md"
-                    />
-                    <img
-                      src="/images/avatar_3_1772615019487.webp"
-                      alt="Collaborator 3"
-                      width="32"
-                      height="32"
-                      loading="lazy"
-                      decoding="async"
-                      className="w-8 h-8 rounded-full border-2 border-black object-cover shadow-md"
-                    />
-                  </div>
-                  <span className="text-xs font-mono text-zinc-200 font-bold drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                    3 Teammates Active Right Now
+                <div className="relative z-10 flex items-center gap-2.5">
+                  <span className="px-3 py-1 rounded-full bg-black/70 border border-white/15 text-xs font-mono text-zinc-200 font-semibold">
+                    Live Review Links · Pin Comments · Approval States
                   </span>
                 </div>
               </MouseSpotlight>

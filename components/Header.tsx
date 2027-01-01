@@ -66,6 +66,7 @@ export const Header: React.FC<HeaderProps> = ({
   const showPricingModal = useStore((state) => (state as any).showPricingModal);
   const setShowPricingModal = useStore((state) => (state as any).setShowPricingModal);
   const [showHeaderOverflow, setShowHeaderOverflow] = React.useState(false);
+  const [confirmClearCanvas, setConfirmClearCanvas] = React.useState(false);
   const overflowRef = React.useRef<HTMLDivElement>(null);
   const [showFileMenu, setShowFileMenu] = React.useState(false);
   const fileMenuRef = React.useRef<HTMLDivElement>(null);
@@ -79,6 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
     const handleOutside = (e: MouseEvent) => {
       if (overflowRef.current && !overflowRef.current.contains(e.target as Node)) {
         setShowHeaderOverflow(false);
+        setConfirmClearCanvas(false);
       }
       if (fileMenuRef.current && !fileMenuRef.current.contains(e.target as Node)) {
         setShowFileMenu(false);
@@ -90,6 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowHeaderOverflow(false);
+        setConfirmClearCanvas(false);
         setShowFileMenu(false);
         setShowShareMenu(false);
       }
@@ -170,12 +173,18 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="h-14 bg-surface-dark-1 text-white flex items-center justify-between px-2.5 sm:px-4 md:px-6 z-50 shrink-0 border-b border-white/5 shadow-2xl relative gap-1.5 sm:gap-2">
       <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0 z-30">
-        <div className="flex items-center gap-2 mr-1">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={!onBack || isNavigating}
+          title={onBack ? 'Back to Dashboard' : 'Kreathief Studio'}
+          className="flex items-center gap-2 mr-1 rounded-lg px-1 py-0.5 hover:bg-white/[0.06] transition-colors disabled:hover:bg-transparent"
+        >
           <div className="w-8 h-8 bg-surface-dark-1 border border-white/10 rounded-lg flex items-center justify-center shadow-lg overflow-hidden">
             <img src="/logo.svg" alt="Kreathief" className="w-6 h-6 object-contain" />
           </div>
           <span className="font-display font-bold text-lg tracking-tight hidden lg:block">Kreathief</span>
-        </div>
+        </button>
 
         {onBack && (
           <Button
@@ -372,15 +381,28 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-3 shrink-0 z-30">
-        {/* AI Button — plain icon and label trigger for whole-canvas direction */}
+        {/* Live AI Credits Balance Pill */}
+        <button
+          type="button"
+          onClick={() => setShowPricingModal?.(true)}
+          data-testid="header-credits-pill"
+          title="AI credits remaining — click to top up or upgrade"
+          className="hidden md:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-mono font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer"
+        >
+          <span>{credits} cr</span>
+        </button>
+
+        {/* AI Agent Trigger Pill */}
         <button
           type="button"
           onClick={() => setShowAIOverlay(!showAIOverlay)}
           aria-label="Open AI tools"
           aria-pressed={showAIOverlay}
-          title="Open Kreathief Agent (AI Design & Image Studio)"
-          className={`hidden sm:inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-            showAIOverlay ? 'text-white' : 'text-zinc-300 hover:text-white'
+          title="Open Kreathief Agent (Ctrl+J for Quick AI)"
+          className={`hidden sm:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+            showAIOverlay
+              ? 'bg-[#F4F4F5] text-[#09090B] border-white'
+              : 'bg-white/[0.06] text-zinc-100 border-white/15 hover:bg-white/[0.12] hover:text-white'
           }`}
         >
           <Icons.Sparkles className="w-3.5 h-3.5" />
@@ -486,15 +508,24 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    if (!confirmClearCanvas) {
+                      setConfirmClearCanvas(true);
+                      return;
+                    }
+                    setConfirmClearCanvas(false);
                     setShowHeaderOverflow(false);
                     const st = useStore.getState();
                     st.saveToHistory?.();
                     st.setLayers([]);
                     st.addToast?.('Canvas cleared (press Undo to restore).', 'info');
                   }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors"
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                    confirmClearCanvas
+                      ? 'bg-red-500/20 text-red-200 border border-red-500/40'
+                      : 'text-red-400 hover:bg-red-500/10'
+                  }`}
                 >
-                  <span>Clear Canvas Layers</span>
+                  <span>{confirmClearCanvas ? 'Click again to confirm clear' : 'Clear Canvas Layers'}</span>
                   <Icons.Trash className="w-3.5 h-3.5" />
                 </button>
                 <button

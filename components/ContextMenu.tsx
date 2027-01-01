@@ -275,6 +275,12 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
   }, [x, y, layerId, isRenaming]);
 
   useEffect(() => {
+    if (!isRenaming && menuRef.current) {
+      menuRef.current.focus();
+    }
+  }, [isRenaming]);
+
+  useEffect(() => {
     const handleOut = (e: MouseEvent) => {
       if (e.button === 2) {
         return;
@@ -477,10 +483,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
   return createPortal(
     <div
       ref={menuRef}
+      tabIndex={-1}
       data-context-menu
       role="menu"
       onKeyDown={handleKeyDown}
-      className="fixed z-[9999] w-64 bg-[#121216] border border-white/15 rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] py-1.5 flex flex-col max-h-[calc(100vh-16px)] overflow-y-auto custom-scrollbar select-none pointer-events-auto"
+      className="fixed z-[9999] w-64 smoked-glass rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] py-1.5 flex flex-col max-h-[calc(100vh-16px)] overflow-y-auto custom-scrollbar select-none pointer-events-auto outline-none"
       style={{ top: coords.top, left: coords.left }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -504,11 +511,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
             onChange={(e) => setRenameValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
+                e.stopPropagation();
                 handleRename();
               }
               if (e.key === 'Escape') {
+                e.stopPropagation();
+                setRenameValue(layer.name || '');
                 setIsRenaming(false);
-                onClose();
               }
             }}
             onBlur={handleRename}

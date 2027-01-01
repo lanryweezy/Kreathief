@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, MotionConfig } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import { Hero } from './landing/Hero';
 import { LogoTicker } from './landing/LogoTicker';
 import { EditableVsFlatDemo } from './landing/EditableVsFlatDemo';
@@ -15,7 +15,7 @@ import { FAQSection } from './landing/FAQSection';
 import { BlogPreview, Footer } from './landing/BlogAndFooter';
 import { FinalCTA } from './landing/FinalCTA';
 import { SEO } from './SEO';
-import { Icons } from '../constants';
+import { MorphingNavPill } from './ui/MorphingNavPill';
 import { analyticsService } from '../services/analyticsService';
 
 interface LandingPageProps {
@@ -155,89 +155,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
               </div>
 
               <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-                <a
-                  href="/auth?mode=signin"
+                <Link
+                  to="/auth?mode=signin"
                   className="hidden sm:block text-sm font-bold text-gray-400 hover:text-white transition-colors"
                 >
                   Sign In
-                </a>
+                </Link>
                 <button
+                  type="button"
                   onClick={onTryGuest || onGetStarted}
-                  className="bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black px-3.5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-black tracking-wide whitespace-nowrap shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_12px_rgba(255,255,255,0.1)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_6px_20px_rgba(255,255,255,0.2)] transition-all transform hover:scale-105 active:scale-95"
+                  className="bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black px-4 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-black tracking-wide whitespace-nowrap shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_12px_rgba(255,255,255,0.1)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_6px_20px_rgba(255,255,255,0.2)] transition-all transform hover:scale-105 active:scale-95"
                 >
                   Get Started
                 </button>
-
-                {/* Mobile Menu Toggle */}
-                <button
-                  aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                  aria-expanded={isMobileMenuOpen}
-                  className="md:hidden p-2 text-gray-400 hover:text-white transition-colors"
-                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                >
-                  {isMobileMenuOpen ? <Icons.X className="w-6 h-6" /> : <Icons.Menu className="w-6 h-6" />}
-                </button>
               </div>
             </div>
-
-            {/* Mobile Menu Overlay */}
-            <motion.div
-              initial={false}
-              animate={isMobileMenuOpen ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
-              className="md:hidden overflow-hidden bg-surface-dark-0 border-b border-white/5 px-6"
-            >
-              <div className="flex flex-col py-8 gap-5">
-                <a
-                  href="#features"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                >
-                  Features
-                </a>
-                <Link
-                  to="/tools"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                >
-                  Tools
-                </Link>
-                <Link
-                  to="/mcp"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                >
-                  MCP
-                </Link>
-                <Link
-                  to="/arena"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                >
-                  Arena
-                </Link>
-                <a
-                  href="#pricing"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                >
-                  Pricing
-                </a>
-                <Link
-                  to="/blog"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                >
-                  Blog
-                </Link>
-                <a
-                  href="/auth?mode=signin"
-                  className="w-full py-3.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold tracking-wider text-white text-center block"
-                >
-                  Sign In
-                </a>
-              </div>
-            </motion.div>
           </nav>
+
+          {/* Mobile Bottom Smoked-Glass Morphing Navigation Pill */}
+          <MorphingNavPill
+            isOpen={isMobileMenuOpen}
+            onToggle={() => setIsMobileMenuOpen((prev) => !prev)}
+            onClose={() => setIsMobileMenuOpen(false)}
+            onBrandClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            primaryItems={[
+              { label: 'Features', to: '#features', isAnchor: true },
+              { label: 'Tools', to: '/tools' },
+              { label: 'Pricing', to: '#pricing', isAnchor: true },
+              { label: 'MCP', to: '/mcp' },
+              { label: 'Blog', to: '/blog' },
+            ]}
+            secondaryItems={[
+              { label: 'Arena', to: '/arena' },
+              { label: 'Sign In', to: '/auth?mode=signin' },
+            ]}
+            ctaLabel="Open Studio"
+            onCtaClick={onTryGuest || onGetStarted}
+          />
         </header>
 
         <main id="main-content">

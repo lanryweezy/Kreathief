@@ -31,7 +31,8 @@ const COMPACT_PRO_HIGHLIGHTS = [
 
 export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const addToast = useStore((state) => (state as any).addToast);
-  const currentUserPlan = String(useStore((state) => state.user?.plan) || 'free').toLowerCase();
+  const currentUser = useStore((state) => state.user);
+  const currentUserPlan = String(currentUser?.plan || 'free').toLowerCase();
   const isAlreadyPaid = currentUserPlan === 'pro' || currentUserPlan === 'team' || currentUserPlan === 'enterprise';
   const [geoInfo, setGeoInfo] = useState<GeoLocationInfo>(() => geoService.detectSync());
   const [selectedProvider, setSelectedProvider] = useState<'stripe' | 'paystack'>(
@@ -45,6 +46,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
   const dialogRef = useRef<HTMLDivElement>(null);
   const hasTrackedViewRef = useRef(false);
+  const hasManualProviderOverrideRef = useRef(false);
+  const hasManualCurrencyOverrideRef = useRef(false);
 
   useEffect(() => {
     if (!hasTrackedViewRef.current) {
@@ -56,16 +59,40 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   useDialogA11y(true, onClose, dialogRef);
 
   useEffect(() => {
+    let active = true;
     geoService.detectAsync().then((info) => {
+      if (!active) {
+        return;
+      }
       setGeoInfo(info);
-      setSelectedProvider(info.recommendedProvider);
-      if (info.currency === 'EUR') {
+      if (!hasManualProviderOverrideRef.current) {
+        setSelectedProvider(info.recommendedProvider);
+      }
+      if (!hasManualCurrencyOverrideRef.current && info.currency === 'EUR') {
         setStripeCurrency('eur');
       }
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const redirectGuestToAuth = (): boolean => {
+    if (currentUser?.isGuest) {
+      addToast?.('Create a free account first so your credits and plan stay synced.', 'info');
+      onClose();
+      if (typeof window !== 'undefined') {
+        window.location.assign('/auth?mode=signup&redirect=/pricing');
+      }
+      return true;
+    }
+    return false;
+  };
+
   const handleCheckout = async () => {
+    if (redirectGuestToAuth()) {
+      return;
+    }
     analyticsService.trackFunnelStep('upgrade_clicked', { provider: selectedProvider, billingCycle });
     setIsLoading(true);
     try {
@@ -100,6 +127,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     tier: 'creator_weekly' | 'creator_monthly' | 'credit_topup_mini',
     label: string
   ) => {
+    if (redirectGuestToAuth()) {
+      return;
+    }
     analyticsService.trackFunnelStep('upgrade_clicked', { provider: 'paystack', billingCycle: tier });
     setIsTopUpLoading(true);
     try {
@@ -115,6 +145,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const handleCreditPackCheckout = async (
     packId: 'credit_topup_mini' | 'credit_pack' | 'credit_topup_bulk' = 'credit_pack'
   ) => {
+    if (redirectGuestToAuth()) {
+      return;
+    }
     analyticsService.trackFunnelStep('upgrade_clicked', { provider: selectedProvider, billingCycle: packId });
     setIsTopUpLoading(true);
     try {
@@ -233,7 +266,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               <button
                 type="button"
                 aria-pressed={selectedProvider === 'stripe'}
-                onClick={() => setSelectedProvider('stripe')}
+                onClick={() => {
+                  hasManualProviderOverrideRef.current = true;
+                  setSelectedProvider('stripe');
+                }}
                 className={`px-2.5 py-1 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
                   selectedProvider === 'stripe'
                     ? 'bg-[#FAFAFA] text-[#0A0A0C] font-semibold'
@@ -245,7 +281,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               <button
                 type="button"
                 aria-pressed={selectedProvider === 'paystack'}
-                onClick={() => setSelectedProvider('paystack')}
+                onClick={() => {
+                  hasManualProviderOverrideRef.current = true;
+                  setSelectedProvider('paystack');
+                }}
                 className={`px-2.5 py-1 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
                   selectedProvider === 'paystack'
                     ? 'bg-[#FAFAFA] text-[#0A0A0C] font-semibold'
@@ -275,7 +314,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               <div className="flex items-baseline justify-between mb-1">
                 <h3 className="text-base font-semibold text-white">{PLANS.free.name}</h3>
                 <div className="text-right">
-                  <span className="text-xl font-bold text-white">{isNgn ? 'NGN 0' : '$0'}</span>
+                  <span className="text-xl font-bold text-white">
+                    {isNgn ? 'NGN 0' : stripeCurrency === 'eur' ? 'EUR 0' : '$0'}
+                  </span>
                   <span className="text-[11px] text-zinc-500 ml-1">/forever</span>
                 </div>
               </div>
@@ -318,7 +359,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </div>
               </div>
               <p className="text-xs text-zinc-400 mb-4">
-                10x AI credits, neural cutouts, upscaling, and priority GPU queue.
+                Full Pro workspace: priority GPU queue, neural cutouts, AI upscaling, 20 GB cloud sync &amp; 500
+                fast-queue credits/mo.
               </p>
 
               <ul className="space-y-2.5 mb-5">
@@ -371,55 +413,50 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                   data-testid="naira-creator-passes"
                   className="mt-2.5 p-2.5 rounded-xl bg-emerald-500/[0.07] border border-emerald-400/25 space-y-2"
                 >
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                    <span>Naira Creator Passes (Paystack)</span>
-                    <span>Transfer · Card · USSD</span>
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-300">
+                    <span>Short-Term Naira Credit Passes (Credits Only)</span>
+                    <span className="text-[10px] text-emerald-200/75">Transfer · Card · USSD</span>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <p className="text-[11px] text-zinc-400 leading-snug">
+                    Need burst AI credits without Studio Pro GPU priority or 20 GB cloud sync? Pick a timed pass:
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       data-testid="paystack-weekly-pass-btn"
                       disabled={isTopUpLoading}
                       onClick={() => handleNairaPassCheckout('creator_weekly', 'Creator Weekly Pass')}
-                      className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-left transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-left transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      <div className="text-[10px] font-bold text-white">Weekly Pass</div>
-                      <div className="text-[11px] font-black text-emerald-300">NGN 2,500</div>
-                      <div className="text-[9px] text-zinc-400">150 credits · 7d</div>
+                      <div className="text-[11px] font-bold text-white">Weekly Credit Pass</div>
+                      <div className="text-xs font-black text-emerald-300">NGN 2,500</div>
+                      <div className="text-[10px] text-zinc-400">150 credits · expires in 7d</div>
                     </button>
                     <button
                       type="button"
                       data-testid="paystack-monthly-pass-btn"
                       disabled={isTopUpLoading}
                       onClick={() => handleNairaPassCheckout('creator_monthly', 'Creator Monthly Pass')}
-                      className="px-2 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-left transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-left transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      <div className="text-[10px] font-bold text-white">Monthly Pass</div>
-                      <div className="text-[11px] font-black text-emerald-200">NGN 7,500</div>
-                      <div className="text-[9px] text-emerald-100/80">600 credits · 30d</div>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="paystack-mini-topup-btn"
-                      disabled={isTopUpLoading}
-                      onClick={() => handleNairaPassCheckout('credit_topup_mini', '200 Credit Top-Up')}
-                      className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-left transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <div className="text-[10px] font-bold text-white">+200 Credits</div>
-                      <div className="text-[11px] font-black text-amber-300">NGN 3,500</div>
-                      <div className="text-[9px] text-zinc-400">No expiry</div>
+                      <div className="text-[11px] font-bold text-white">30-Day Credit Pass</div>
+                      <div className="text-xs font-black text-emerald-200">NGN 7,500</div>
+                      <div className="text-[10px] text-emerald-100/80">600 credits · expires in 30d</div>
                     </button>
                   </div>
                 </div>
               )}
 
               {!isNgn && (
-                <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-zinc-400">
+                <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-zinc-400">
                   <span>Stripe card currency:</span>
                   <div className="inline-flex bg-[#18181f] border border-white/10 rounded-md p-0.5">
                     <button
                       type="button"
-                      onClick={() => setStripeCurrency('usd')}
+                      onClick={() => {
+                        hasManualCurrencyOverrideRef.current = true;
+                        setStripeCurrency('usd');
+                      }}
                       className={`px-2 py-0.5 rounded font-mono font-bold ${
                         stripeCurrency === 'usd' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
                       }`}
@@ -428,7 +465,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setStripeCurrency('eur')}
+                      onClick={() => {
+                        hasManualCurrencyOverrideRef.current = true;
+                        setStripeCurrency('eur');
+                      }}
                       className={`px-2 py-0.5 rounded font-mono font-bold ${
                         stripeCurrency === 'eur' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
                       }`}

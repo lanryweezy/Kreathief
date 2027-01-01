@@ -729,9 +729,15 @@ export const ImageTools = React.memo(
           <IconButton
             onClick={() => {
               setRefineBrushMode('none');
-              setIsLassoMode(true);
+              const st = useStore.getState();
+              st.setSpatialPinMode?.(true);
+              st.setShowAIOverlay?.(true, 'assistant');
+              addToast?.(
+                'Click the region to edit on the canvas, then describe what to remove or replace in Agent.',
+                'info'
+              );
             }}
-            title="Switch to AI Magic Erase (Lasso an object to remove & fill with AI)"
+            title="AI Magic Erase & Fill — pin a region on canvas and remove/replace with Agent"
             aria-label="AI Magic Erase"
           >
             <Icons.Sparkles className="w-3.5 h-3.5" />

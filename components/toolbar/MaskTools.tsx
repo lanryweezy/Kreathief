@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { Icons } from '../../constants';
 import { IconButton } from './ToolbarShared';
+import { Dropdown } from '../Dropdown';
 import { Layer } from '../../types';
 
 interface MaskToolsProps {
@@ -21,16 +22,6 @@ export const MaskTools = React.memo(
   }: MaskToolsProps) => {
     const [showSettings, setShowSettings] = useState(false);
     const settingsRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-      const handleClickOutside = (event: MouseEvent) => {
-        if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) {
-          setShowSettings(false);
-        }
-      };
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
 
     const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -116,20 +107,26 @@ export const MaskTools = React.memo(
                 <Icons.Settings className="w-4 h-4" />
               </IconButton>
 
-              {showSettings && (
-                <div className="absolute top-full left-0 mt-3 w-64 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-4 z-50 animate-fadeIn space-y-4 backdrop-blur-xl max-h-[70vh] overflow-y-auto custom-scrollbar">
+              <Dropdown
+                anchorRef={settingsRef}
+                isOpen={showSettings}
+                onClose={() => setShowSettings(false)}
+                align="left"
+              >
+                <div className="w-64 smoked-glass rounded-xl shadow-2xl p-4 animate-fade-in space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar">
                   {layer.type === 'text' ? (
                     // Text layer imageFill settings
                     <div className="space-y-3">
-                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">
-                        Fit & Scale
+                      <span className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider block">
+                        Fit &amp; Scale
                       </span>
                       <div className="flex bg-black/40 rounded-lg p-1 gap-1">
                         {['cover', 'contain', 'fill'].map((fit) => (
                           <button
                             key={fit}
+                            type="button"
                             onClick={() => updateFill({ fit })}
-                            className={`flex-1 text-[9px] py-1 rounded capitalize font-bold transition-all ${(layer as any).imageFill?.fit === fit ? 'bg-brand-600 text-white shadow' : 'text-gray-500 hover:text-gray-300'}`}
+                            className={`flex-1 text-[11px] py-1 rounded capitalize font-semibold transition-all ${(layer as any).imageFill?.fit === fit ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-400 hover:text-zinc-200'}`}
                           >
                             {fit}
                           </button>
@@ -138,8 +135,8 @@ export const MaskTools = React.memo(
 
                       <div className="space-y-1">
                         <div className="flex justify-between">
-                          <span className="text-[9px] text-gray-500 font-bold uppercase">Scale</span>
-                          <span className="text-[9px] text-white font-mono">
+                          <span className="text-[10px] text-zinc-400 font-semibold uppercase">Scale</span>
+                          <span className="text-[11px] text-white font-mono">
                             {Math.round(((layer as any).imageFill?.scale || 1) * 100)}%
                           </span>
                         </div>
@@ -151,7 +148,7 @@ export const MaskTools = React.memo(
                           step="0.1"
                           value={(layer as any).imageFill?.scale || 1}
                           onChange={(e) => updateFill({ scale: parseFloat(e.target.value) })}
-                          className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                          className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
                         />
                       </div>
 
@@ -242,8 +239,9 @@ export const MaskTools = React.memo(
 
                       <div className="pt-3 border-t border-white/5">
                         <button
+                          type="button"
                           onClick={() => onUpdateLayer({ backgroundImage: undefined, backgroundGradient: undefined })}
-                          className="w-full py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all border border-red-500/20"
+                          className="w-full py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 text-[11px] font-semibold uppercase tracking-wider rounded-lg transition-all border border-red-500/20"
                         >
                           Remove Image
                         </button>
@@ -251,7 +249,7 @@ export const MaskTools = React.memo(
                     </div>
                   )}
                 </div>
-              )}
+              </Dropdown>
             </div>
           )}
         </div>

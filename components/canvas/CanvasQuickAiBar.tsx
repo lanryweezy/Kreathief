@@ -115,13 +115,25 @@ export const CanvasQuickAiBar: React.FC<CanvasQuickAiBarProps> = React.memo(({ o
   };
 
   if (!isOpen) {
-    return null;
+    return (
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        data-testid="canvas-quick-ai-pill"
+        title="Ask Kreathief AI to edit or generate on canvas (Ctrl+J)"
+        className="hidden xl:inline-flex fixed bottom-4 left-1/2 -translate-x-1/2 z-floating-bar items-center gap-2 h-9 px-4 rounded-full smoked-glass hover:border-white/25 text-xs font-medium text-zinc-200 hover:text-white shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-all cursor-pointer"
+      >
+        <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-300" />
+        <span>Ask AI</span>
+        <kbd className="text-[10px] font-mono text-zinc-500">Ctrl+J</kbd>
+      </button>
+    );
   }
 
   return (
     <div
       data-testid="canvas-quick-ai-bar"
-      className="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 w-[min(560px,calc(100vw-2rem))] rounded-2xl bg-[#101013]/98 border border-white/20 shadow-[0_24px_70px_rgba(0,0,0,0.75)] backdrop-blur-2xl p-2.5 animate-in fade-in slide-in-from-bottom-2 duration-150"
+      className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(560px,calc(100vw-2rem))] rounded-2xl smoked-glass shadow-[0_24px_70px_rgba(0,0,0,0.75)] p-2.5 animate-fade-in"
     >
       <div className="flex items-center justify-between gap-2 px-1.5 pb-2 border-b border-white/10">
         <div className="flex items-center gap-2 min-w-0">

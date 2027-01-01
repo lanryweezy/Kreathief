@@ -80,7 +80,19 @@ export const ContextSmartPropertiesRail: React.FC<ContextSmartPropertiesRailProp
     );
 
     if (!isOpen) {
-      return null;
+      return (
+        <button
+          type="button"
+          data-testid="context-properties-rail-open-btn"
+          onClick={() => setIsOpen(true)}
+          title="Open Inspector Rail (Artboard & Layer Properties)"
+          aria-label="Open Inspector Rail"
+          className="hidden lg:flex items-center gap-1.5 fixed right-4 top-[116px] z-20 px-2.5 py-1.5 rounded-full smoked-glass text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors shadow-lg cursor-pointer"
+        >
+          <Icons.Sliders className="w-3.5 h-3.5" />
+          <span>Inspector</span>
+        </button>
+      );
     }
 
     const contextLabel =

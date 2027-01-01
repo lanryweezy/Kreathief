@@ -84,32 +84,26 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
         return (
           <button
             key={item.id}
+            type="button"
             onClick={() => handleSelectTab(item.id)}
             title={item.title || item.label}
             aria-label={item.label}
             aria-pressed={isActive}
             className={`
-              w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1
-              transition-all duration-150 relative group rounded-lg
-              ${isActive ? 'text-white bg-white/[0.06]' : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'}
+              w-full flex flex-col items-center justify-center gap-1 py-2 px-1
+              transition-colors duration-150 relative group rounded-xl
+              ${isActive ? 'text-white bg-white/[0.08]' : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'}
             `}
           >
             {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-white rounded-r-full" />}
-            <div
-              className={`
-                flex items-center justify-center w-7 h-7 rounded-lg transition-all duration-150
-                ${isActive ? 'bg-white/10 text-white border border-white/15' : 'group-hover:bg-white/5'}
-              `}
-            >
-              <item.icon
-                className={`w-[15px] h-[15px] transition-all duration-150 ${
-                  isActive ? 'text-white' : 'group-hover:text-zinc-100'
-                }`}
-              />
-            </div>
+            <item.icon
+              className={`w-[17px] h-[17px] transition-colors duration-150 ${
+                isActive ? 'text-white' : 'text-zinc-400 group-hover:text-zinc-100'
+              }`}
+            />
             <span
-              className={`text-micro font-semibold leading-none tracking-normal transition-all duration-150 w-full text-center ${
-                isActive ? 'text-white/95' : 'text-zinc-400 group-hover:text-zinc-200'
+              className={`text-[11px] font-medium leading-none tracking-tight transition-colors duration-150 w-full text-center ${
+                isActive ? 'text-white' : 'text-zinc-400 group-hover:text-zinc-200'
               }`}
             >
               {item.label}

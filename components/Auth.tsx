@@ -51,8 +51,8 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
 
     try {
       if (isResetPasswordRoute) {
-        if (password.length < 6) {
-          setError('Password must be at least 6 characters.');
+        if (password.length < 8) {
+          setError('Password must be at least 8 characters.');
           setLoading(false);
           return;
         }
@@ -316,25 +316,45 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                       <span>{error}</span>
                     </div>
                   )}
-                  <Input
-                    label="New Password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
-                    required
-                  />
+                  <div className="relative">
+                    <Input
+                      label="New Password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="At least 8 characters"
+                      className="pr-12"
+                      required
+                      minLength={8}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="absolute right-3 bottom-2.5 p-1.5 text-muted-light hover:text-white transition-colors rounded-lg"
+                    >
+                      {showPassword ? <Icons.EyeOff className="w-4 h-4" /> : <Icons.Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                   <Input
                     label="Confirm New Password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter your new password"
                     required
+                    minLength={8}
                   />
                   <Button type="submit" loading={loading} className="w-full" size="lg">
                     Update Password
                   </Button>
+                  <Link
+                    to="/auth?mode=signin"
+                    className="block w-full text-center py-2 text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
+                  >
+                    Back to Sign In
+                  </Link>
                 </form>
               )
             ) : confirmationPendingEmail ? (
@@ -350,7 +370,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                     const res = await authService.resendConfirmation(confirmationPendingEmail);
                     setResendMessage(res.error ? res.error : 'Confirmation email resent. Check your inbox.');
                   }}
-                  className="w-full py-3.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-bold transition-all text-sm"
+                  className="w-full py-3.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-xl font-bold transition-all text-sm"
                 >
                   Resend Confirmation Email
                 </button>
@@ -483,7 +503,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                       )}
                     </div>
                     <div className="relative group">
-                      <Icons.Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-light group-focus-within:text-brand-600 transition-colors z-10" />
+                      <Icons.Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-light group-focus-within:text-white transition-colors z-10" />
                       <Input
                         id="auth-password"
                         name="password"
@@ -497,7 +517,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                         className="pl-12 pr-12"
                         placeholder="••••••••"
                         required
-                        minLength={8}
+                        minLength={isSignUp ? 8 : undefined}
                       />
                       <button
                         type="button"

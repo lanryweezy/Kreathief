@@ -173,10 +173,12 @@ export const Footer: React.FC = () => {
                 <span>NVIDIA Inception Member</span>
               </a>
             )}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-dark-2 border border-white/5 text-xs text-gray-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>All Systems Operational</span>
-            </div>
+            <Link
+              to="/changelog"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-dark-2 border border-white/10 text-xs text-zinc-300 hover:text-white hover:border-white/20 transition-colors"
+            >
+              <span>Release Notes &amp; Changelog</span>
+            </Link>
 
             <div className="flex items-center gap-2 ml-auto lg:ml-4">
               {[

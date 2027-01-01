@@ -69,7 +69,6 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
     const [isOpen, setIsOpen] = useState(false);
     const [hexInput, setHexInput] = useState(value || '');
     const [recentColors, setRecentColors] = useState<string[]>([]);
-    const [showEyedropper, setShowEyedropper] = useState(false);
     const [activeTab, setActiveTab] = useState<'picker' | 'harmony' | 'palette' | 'gradient' | 'contrast'>('picker');
     const [cmykMode, setCmykMode] = useState(false);
     const [cmykValues, setCmykValues] = useState({ c: 0, m: 0, y: 0, k: 0 });
@@ -251,8 +250,6 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
 
     const handleNativeEyeDropper = async () => {
       if (!hasEyeDropper) {
-        setShowEyedropper(true);
-        setIsOpen(false);
         return;
       }
 
@@ -297,7 +294,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
         <Dropdown anchorRef={popoverRef} isOpen={isOpen} onClose={() => setIsOpen(false)} align="left">
           <div
             ref={dropdownContainerRef}
-            className="bg-surface-dark-2 border border-gray-700 rounded-lg shadow-2xl p-3 w-[360px] max-h-[calc(100dvh-140px)] overflow-y-auto overflow-x-hidden animate-fade-in focus:outline-none"
+            className="bg-surface-dark-2 border border-white/15 rounded-xl shadow-2xl p-3 w-[min(360px,calc(100vw-16px))] max-h-[calc(100dvh-140px)] overflow-y-auto overflow-x-hidden animate-fade-in focus:outline-none"
             tabIndex={-1}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
@@ -315,10 +312,10 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setActiveTab('picker')}
-                className={`flex-1 px-2 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+                className={`flex-1 px-2 py-1.5 rounded-md text-[11px] font-semibold transition-all ${
                   activeTab === 'picker'
-                    ? 'bg-brand-600 text-white shadow-lg'
-                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 Picker
@@ -326,10 +323,10 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setActiveTab('harmony')}
-                className={`flex-1 px-2 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+                className={`flex-1 px-2 py-1.5 rounded-md text-[11px] font-semibold transition-all ${
                   activeTab === 'harmony'
-                    ? 'bg-brand-600 text-white shadow-lg'
-                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 Harmony
@@ -337,10 +334,10 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setActiveTab('palette')}
-                className={`flex-1 px-2 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+                className={`flex-1 px-2 py-1.5 rounded-md text-[11px] font-semibold transition-all ${
                   activeTab === 'palette'
-                    ? 'bg-brand-600 text-white shadow-lg'
-                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 Palette
@@ -348,10 +345,10 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setActiveTab('gradient')}
-                className={`flex-1 px-2 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+                className={`flex-1 px-2 py-1.5 rounded-md text-[11px] font-semibold transition-all ${
                   activeTab === 'gradient'
-                    ? 'bg-brand-600 text-white shadow-lg'
-                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 Gradient
@@ -359,10 +356,10 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setActiveTab('contrast')}
-                className={`flex-1 px-2 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+                className={`flex-1 px-2 py-1.5 rounded-md text-[11px] font-semibold transition-all ${
                   activeTab === 'contrast'
-                    ? 'bg-brand-600 text-white shadow-lg'
-                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 Contrast
@@ -371,18 +368,20 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
 
             {activeTab === 'picker' && (
               <>
-                {/* Eyedropper Button */}
-                <div className="mb-3">
-                  <button
-                    type="button"
-                    aria-label="Pick color from screen"
-                    onClick={handleNativeEyeDropper}
-                    className="w-full px-3 py-2 bg-surface-dark-3 hover:bg-gray-700 rounded-lg text-[10px] font-bold text-gray-300 transition-colors flex items-center justify-center gap-2 border border-white/5 hover:border-white/10"
-                  >
-                    <Icons.EyeDropper className="w-4 h-4 text-brand-600" />
-                    {hasEyeDropper ? 'Pick Color from Screen' : 'Simulate Eyedropper'}
-                  </button>
-                </div>
+                {/* Native Eyedropper Button (only shown when EyeDropper API is supported) */}
+                {hasEyeDropper && (
+                  <div className="mb-3">
+                    <button
+                      type="button"
+                      aria-label="Pick color from screen"
+                      onClick={handleNativeEyeDropper}
+                      className="w-full px-3 py-2 bg-surface-dark-3 hover:bg-white/10 rounded-lg text-[11px] font-semibold text-zinc-200 transition-colors flex items-center justify-center gap-2 border border-white/10 hover:border-white/20"
+                    >
+                      <Icons.EyeDropper className="w-4 h-4 text-zinc-300" />
+                      Pick Color from Screen
+                    </button>
+                  </div>
+                )}
 
                 {/* No Fill & Hex Input */}
                 <div className="flex items-center gap-2 mb-4">
@@ -392,7 +391,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                       onChange('transparent');
                       setHexInput('transparent');
                     }}
-                    className={`flex-1 h-9 rounded border flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all ${value === 'transparent' ? 'bg-brand-600 border-brand-600 text-white shadow-lg' : 'bg-black/40 border-white/10 text-gray-400 hover:border-white/20 hover:text-white'}`}
+                    className={`flex-1 h-9 rounded border flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider transition-all ${value === 'transparent' ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/40 border-white/10 text-zinc-400 hover:border-white/20 hover:text-white'}`}
                     title="No Fill"
                   >
                     <Icons.Slash className="w-3 h-3" />
@@ -403,7 +402,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                       type="button"
                       aria-label="Copy hex code"
                       onClick={copyToClipboard}
-                      className={`absolute left-2 top-1/2 -translate-y-1/2 text-xs transition-colors ${isCopied ? 'text-green-400' : 'text-gray-500 hover:text-brand-600'}`}
+                      className={`absolute left-2 top-1/2 -translate-y-1/2 text-xs transition-colors ${isCopied ? 'text-green-400' : 'text-zinc-400 hover:text-white'}`}
                       title="Copy Hex"
                     >
                       {isCopied ? <Icons.Check className="w-3 h-3" /> : '#'}
@@ -425,7 +424,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                       }}
                       maxLength={6}
                       placeholder="HEX"
-                      className="w-full bg-surface-dark-3 border border-gray-600 rounded pl-5 pr-2 py-2 text-xs text-white uppercase focus:border-brand-600 outline-none font-mono"
+                      className="w-full bg-surface-dark-3 border border-white/15 rounded pl-5 pr-2 py-2 text-xs text-white uppercase focus:border-white/45 outline-none font-mono"
                     />
                   </div>
                   <div className="w-9 h-9 rounded border border-gray-600 relative overflow-hidden group">
@@ -785,54 +784,6 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
             )}
           </div>
         </Dropdown>
-
-        {/* Eyedropper Overlay */}
-        {showEyedropper && (
-          <div
-            className="fixed inset-0 z-overlay cursor-crosshair"
-            style={{ background: 'rgba(0, 0, 0, 0.3)' }}
-            onClick={(e) => {
-              const target = e.target as HTMLElement;
-              const style = window.getComputedStyle(target);
-              const bgColor = style.backgroundColor;
-
-              if (bgColor && bgColor !== 'rgba(0, 0, 0, 0)' && bgColor !== 'transparent') {
-                const rgbMatch = bgColor.match(/rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-                if (rgbMatch) {
-                  const hex = rgbToHex(parseInt(rgbMatch[1]), parseInt(rgbMatch[2]), parseInt(rgbMatch[3]));
-                  onChange(hex);
-                  setHexInput(hex);
-                  addToRecent(hex);
-                }
-              }
-              setShowEyedropper(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                setShowEyedropper(false);
-              }
-            }}
-            tabIndex={-1}
-            ref={(el) => {
-              if (el) {
-                el.focus();
-              }
-            }}
-          >
-            {/* Instructions */}
-            <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-surface-dark-2 border border-gray-700 rounded-xl shadow-2xl px-6 py-4 flex items-center gap-6 pointer-events-none">
-              <div className="flex items-center gap-2 text-white">
-                <Icons.EyeDropper className="w-5 h-5 text-brand-600" />
-                <span className="font-bold text-sm">Click to pick color</span>
-              </div>
-              <div className="w-px h-6 bg-gray-700" />
-              <div className="flex items-center gap-2 text-gray-400">
-                <kbd className="px-2 py-1 bg-gray-800 rounded text-xs font-mono">ESC</kbd>
-                <span className="text-sm">Cancel</span>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     );
   }

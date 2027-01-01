@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
+import { useDialogA11y } from './ModalWrapper';
 import {
   CAROUSEL_AESTHETICS,
   CAROUSEL_EMOTIONS,
@@ -48,7 +50,7 @@ const LOGO_CORNER_OPTIONS: Array<{ id: CarouselLogoCorner; label: string }> = [
 
 const SWIPE_CUE_OPTIONS: Array<{ id: CarouselSwipeCue; label: string }> = [
   { id: 'arrow', label: 'Arrow ->' },
-  { id: 'airplane', label: 'Airplane [JET]' },
+  { id: 'airplane', label: 'Airplane' },
   { id: 'chevron', label: 'Chevron >>>' },
   { id: 'dots', label: 'Progress Dots' },
   { id: 'pill', label: 'Next Pill' },
@@ -92,6 +94,8 @@ const QUICK_TOPIC_STARTERS = [
 export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen, onClose, initialTopic = '' }) => {
   const brandKits = useStore((s) => s.brandKits || []);
   const addToast = useStore((s) => s.addToast);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(isOpen, onClose, dialogRef);
 
   // Stage & Brief State
   const [stage, setStage] = useState<StudioStage>('brief');
@@ -411,36 +415,89 @@ export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen
     }
   };
 
-  return (
+  const modalContent = (
     <div
       data-testid="carousel-studio-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Scroll-Stopping Carousel Studio"
-      className="fixed inset-0 z-[9500] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-modal bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-6xl max-h-[94vh] rounded-2xl bg-surface-dark-2 border border-white/15 shadow-2xl flex flex-col overflow-hidden text-zinc-100">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Scroll-Stopping Carousel Studio"
+        className="w-full max-w-6xl max-h-[94vh] rounded-2xl bg-surface-dark-2 border border-white/15 shadow-2xl flex flex-col overflow-hidden text-zinc-100 outline-none"
+      >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-4 bg-surface-dark-1/80 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-zinc-200 shrink-0">
-              <Icons.Layers className="w-4 h-4" />
+        <div className="px-4 sm:px-5 py-3.5 border-b border-white/10 flex flex-col gap-2.5 bg-surface-dark-1/80 shrink-0">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-zinc-200 shrink-0">
+                <Icons.Layers className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-white truncate">Scroll-Stopping Carousel Studio</h2>
+                <p className="text-[11px] text-zinc-400 truncate">
+                  Goal-briefed storyboards, 3-option Cover Mixer, AI Studio visuals, locked branding &amp; editable
+                  layers
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-white truncate">Scroll-Stopping Carousel Studio</h2>
-              <p className="text-[11px] text-zinc-400 truncate">
-                Goal-briefed storyboards, 3-option Cover Mixer, Nano Banana 3 visuals, locked branding & editable layers
-              </p>
+
+            {/* 3-Stage Stepper (Desktop) */}
+            <div className="hidden md:flex items-center gap-1.5 bg-white/[0.04] p-1 rounded-xl border border-white/10">
+              {(
+                [
+                  { id: 'brief', label: '1. Goal Brief' },
+                  { id: 'storyboard', label: '2. Storyboard & Cover Mix' },
+                  { id: 'qa', label: '3. QA & Apply' },
+                ] as const
+              ).map((step) => {
+                const disabled = step.id !== 'brief' && !storyboard;
+                const active = stage === step.id;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => setStage(step.id)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
+                      active
+                        ? 'bg-white text-zinc-950 shadow-sm'
+                        : disabled
+                          ? 'text-zinc-600 cursor-not-allowed'
+                          : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    {step.label}
+                  </button>
+                );
+              })}
             </div>
+
+            <button
+              type="button"
+              data-testid="carousel-studio-close-btn"
+              onClick={onClose}
+              aria-label="Close Carousel Studio"
+              className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-zinc-300 hover:text-white transition-colors shrink-0"
+            >
+              <Icons.X className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* 3-Stage Stepper */}
-          <div className="hidden md:flex items-center gap-1.5 bg-white/[0.04] p-1 rounded-xl border border-white/10">
+          {/* 3-Stage Stepper (Mobile) */}
+          <div className="grid grid-cols-3 md:hidden gap-1 bg-white/[0.04] p-1 rounded-xl border border-white/10">
             {(
               [
-                { id: 'brief', label: '1. Goal Brief' },
-                { id: 'storyboard', label: '2. Storyboard & Cover Mix' },
-                { id: 'qa', label: '3. QA & Apply' },
+                { id: 'brief', label: '1. Brief' },
+                { id: 'storyboard', label: '2. Slides' },
+                { id: 'qa', label: '3. Apply' },
               ] as const
             ).map((step) => {
               const disabled = step.id !== 'brief' && !storyboard;
@@ -451,12 +508,12 @@ export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen
                   type="button"
                   disabled={disabled}
                   onClick={() => setStage(step.id)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
+                  className={`py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
                     active
-                      ? 'bg-white text-zinc-950 shadow-sm'
+                      ? 'bg-white text-zinc-950'
                       : disabled
                         ? 'text-zinc-600 cursor-not-allowed'
-                        : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                        : 'text-zinc-300 hover:text-white'
                   }`}
                 >
                   {step.label}
@@ -464,16 +521,6 @@ export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen
               );
             })}
           </div>
-
-          <button
-            type="button"
-            data-testid="carousel-studio-close-btn"
-            onClick={onClose}
-            aria-label="Close Carousel Studio"
-            className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center text-zinc-300 hover:text-white transition-colors shrink-0"
-          >
-            <Icons.X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Stage Content Body */}
@@ -1571,6 +1618,8 @@ export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen
       )}
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default CarouselStudioModal;

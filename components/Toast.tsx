@@ -82,7 +82,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onRemove
   return (
     <div
       data-testid="toast-container"
-      className={`fixed top-[124px] inset-x-4 md:inset-x-auto ${rightOffsetClass} z-toast flex flex-col gap-2 pointer-events-none`}
+      className={`fixed top-[68px] inset-x-4 md:inset-x-auto ${rightOffsetClass} z-toast flex flex-col gap-2 pointer-events-none`}
       aria-live="polite"
     >
       <AnimatePresence mode="popLayout">

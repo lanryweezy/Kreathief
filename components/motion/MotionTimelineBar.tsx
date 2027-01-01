@@ -155,13 +155,16 @@ export const MotionTimelineBar: React.FC = React.memo(() => {
     }
   }, [audioTrack?.volume, audioTrack?.muted]);
 
-  // Keyboard shortcuts while Motion Timeline is open (Space, Arrow nudge, Home/End, L loop)
+  // Keyboard shortcuts while Motion Timeline is open — scoped so canvas layer nudging, pan, and modals are never hijacked
   useEffect(() => {
     if (!showMotionTimeline) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -175,10 +178,13 @@ export const MotionTimelineBar: React.FC = React.memo(() => {
         return;
       }
       const st = useStore.getState();
+      const isFocusedInTimeline = Boolean(target?.closest?.('[data-testid="motion-timeline-bar"]'));
+      const hasSelectedCanvasLayer = Array.isArray(st.selectedLayerIds) && st.selectedLayerIds.length > 0;
       const dur = Math.max(1, st.motionDuration || currentTotalSec);
       const cur = st.motionCurrentTime || 0;
 
-      if (e.code === 'Space' && !e.repeat && !e.shiftKey) {
+      // Space toggles playback only when focused inside timeline (never hijacks canvas Space-drag pan)
+      if (e.code === 'Space' && !e.repeat && !e.shiftKey && isFocusedInTimeline) {
         e.preventDefault();
         if (!st.motionIsPlaying && cur >= dur - 0.05) {
           st.setMotionCurrentTime(0);
@@ -186,33 +192,35 @@ export const MotionTimelineBar: React.FC = React.memo(() => {
         st.setMotionIsPlaying(!st.motionIsPlaying);
         return;
       }
-      if (e.key === 'ArrowLeft') {
+      // Arrow scrubbing only when focused inside timeline OR no canvas layer is selected
+      if (e.key === 'ArrowLeft' && (isFocusedInTimeline || !hasSelectedCanvasLayer)) {
         e.preventDefault();
         st.setMotionIsPlaying(false);
         const step = e.shiftKey ? 0.5 : 0.1;
         st.setMotionCurrentTime(Math.max(0, Number((cur - step).toFixed(2))));
         return;
       }
-      if (e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' && (isFocusedInTimeline || !hasSelectedCanvasLayer)) {
         e.preventDefault();
         st.setMotionIsPlaying(false);
         const step = e.shiftKey ? 0.5 : 0.1;
         st.setMotionCurrentTime(Math.min(dur, Number((cur + step).toFixed(2))));
         return;
       }
-      if (e.key === 'Home') {
+      if (e.key === 'Home' && isFocusedInTimeline) {
         e.preventDefault();
         st.setMotionIsPlaying(false);
         st.setMotionCurrentTime(0);
         return;
       }
-      if (e.key === 'End') {
+      if (e.key === 'End' && isFocusedInTimeline) {
         e.preventDefault();
         st.setMotionIsPlaying(false);
         st.setMotionCurrentTime(dur);
         return;
       }
-      if ((e.key === 'l' || e.key === 'L') && !e.repeat && !e.shiftKey) {
+      // Loop toggle only when focused inside timeline (never hijacks global L = Layers panel shortcut)
+      if ((e.key === 'l' || e.key === 'L') && !e.repeat && !e.shiftKey && isFocusedInTimeline) {
         e.preventDefault();
         st.setMotionLoop(!st.motionLoop);
       }

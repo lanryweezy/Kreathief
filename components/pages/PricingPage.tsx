@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CREDIT_PACKS,
@@ -69,16 +69,24 @@ export const PricingPage: React.FC = () => {
     return detected.currency === 'EUR' ? 'EUR' : 'USD';
   });
   const [checkoutBusyId, setCheckoutBusyId] = useState<string | null>(null);
+  const hasManualCurrencyOverrideRef = useRef(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    let active = true;
     geoService.detectAsync().then((info) => {
+      if (!active || hasManualCurrencyOverrideRef.current) {
+        return;
+      }
       if (info.isAfrica) {
         setCurrency('NGN');
       } else if (info.currency === 'EUR') {
         setCurrency('EUR');
       }
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const activeProvider: 'paystack' | 'stripe' = currency === 'NGN' ? 'paystack' : 'stripe';
@@ -220,7 +228,10 @@ export const PricingPage: React.FC = () => {
                   type="button"
                   data-testid={`pricing-currency-${opt.id.toLowerCase()}`}
                   aria-pressed={currency === opt.id}
-                  onClick={() => setCurrency(opt.id)}
+                  onClick={() => {
+                    hasManualCurrencyOverrideRef.current = true;
+                    setCurrency(opt.id);
+                  }}
                   className={`px-3.5 py-1.5 rounded-full font-bold transition-colors ${
                     currency === opt.id ? 'bg-white/15 text-white' : 'text-zinc-500 hover:text-white'
                   }`}
@@ -405,8 +416,8 @@ export const PricingPage: React.FC = () => {
               Watch live proof on /showcase -&gt;
             </Link>
           </div>
-          <div className="rounded-[24px] border border-white/10 overflow-hidden bg-[#0e0e16]/90">
-            <table className="w-full text-left text-sm">
+          <div className="rounded-[24px] border border-white/10 overflow-x-auto bg-[#0e0e16]/90">
+            <table className="w-full min-w-[560px] text-left text-sm">
               <thead className="bg-white/[0.04] text-zinc-400 font-mono text-xs uppercase border-b border-white/10">
                 <tr>
                   <th className="py-4 px-6">Capability</th>

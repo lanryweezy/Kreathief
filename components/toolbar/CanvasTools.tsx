@@ -6,6 +6,7 @@ import { BrushType, NavTab } from '../../types';
 import { IconButton, Divider } from './ToolbarShared';
 import { CanvasSizePicker } from '../CanvasSizePicker';
 import { ColorPicker } from '../ColorPicker';
+import { Dropdown } from '../Dropdown';
 import { GenerativeRecolorControl } from './GenerativeRecolorControl';
 import { SeamlessPatternControl } from './SeamlessPatternControl';
 
@@ -64,19 +65,6 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
     { name: 'Facebook Post', width: 1200, height: 630 },
     { name: 'Presentation', width: 1920, height: 1080 },
   ];
-
-  React.useEffect(() => {
-    if (!showResizeMenu) {
-      return;
-    }
-    const handleClick = (e: MouseEvent) => {
-      if (resizeMenuRef.current && !resizeMenuRef.current.contains(e.target as Node)) {
-        setShowResizeMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [showResizeMenu]);
 
   const activeBoard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
   const boardLayers = activeBoard?.layers || [];
@@ -402,7 +390,7 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
             onSizeChange={setCanvasSize}
           />
 
-          {/* Magic Resize Icon Trigger */}
+          {/* Magic Resize Icon Trigger (Portal Dropdown prevents Toolbar overflow-x-auto clipping) */}
           <div className="relative" ref={resizeMenuRef}>
             <IconButton
               onClick={() => setShowResizeMenu(!showResizeMenu)}
@@ -413,28 +401,35 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
               <Icons.Maximize className="w-3.5 h-3.5" />
             </IconButton>
 
-            {showResizeMenu && (
-              <div className="absolute top-full left-0 mt-2 w-60 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl overflow-hidden p-1.5 z-[200]">
-                <div className="px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-gray-500">
+            <Dropdown
+              anchorRef={resizeMenuRef}
+              isOpen={showResizeMenu}
+              onClose={() => setShowResizeMenu(false)}
+              align="left"
+            >
+              <div className="w-60 smoked-glass rounded-xl shadow-2xl overflow-hidden p-1.5">
+                <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                   Magic Resize
                 </div>
                 {RESIZE_FORMATS.map((f) => (
                   <button
                     key={f.name}
+                    type="button"
                     onClick={() => {
                       useStore.getState().magicResizeAll([f]);
                       setShowResizeMenu(false);
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-zinc-200 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                   >
                     <span>{f.name}</span>
-                    <span className="text-[10px] text-gray-500 font-medium">
+                    <span className="text-[11px] text-zinc-400 font-mono">
                       {f.width}×{f.height}
                     </span>
                   </button>
                 ))}
-                <div className="h-px bg-white/5 my-1" />
+                <div className="h-px bg-white/10 my-1" />
                 <button
+                  type="button"
                   data-testid="magic-resize-campaign-pack-btn"
                   onClick={() => {
                     const st = useStore.getState();
@@ -452,6 +447,7 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
                   <span>Multi-Format Pack (9:16 + 16:9 + A4)</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     useStore.getState().recomposeCampaignPack?.();
                     setShowResizeMenu(false);
@@ -463,6 +459,7 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
                   <span>AI Campaign Recompose</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     useStore.getState().magicResizeAll(RESIZE_FORMATS);
                     setShowResizeMenu(false);
@@ -473,7 +470,7 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
                   Resize for all formats
                 </button>
               </div>
-            )}
+            </Dropdown>
           </div>
 
           <Divider />

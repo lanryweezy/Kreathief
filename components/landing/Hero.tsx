@@ -111,15 +111,16 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           </p>
         </div>
 
-        {/* Action Controls */}
+        {/* Action Controls — 1 High-Contrast Primary Pill + 1 Quiet Text Link */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.3 }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-6 z-20"
+          transition={{ duration: 0.7, delay: 0.25 }}
+          className="flex flex-col sm:flex-row items-center justify-center gap-5 mb-5 z-20"
         >
           <MagneticButton strength={25}>
             <button
+              type="button"
               onClick={onGetStarted}
               className="px-9 py-4 min-h-[48px] border border-white/20 bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black hover:bg-neutral-100 rounded-full font-black text-sm tracking-wide uppercase transition-all transform active:scale-95 flex items-center justify-center gap-3 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_20px_rgba(255,255,255,0.15)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_8px_30px_rgba(255,255,255,0.3)] group"
             >
@@ -129,54 +130,47 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           </MagneticButton>
           <Link
             to="/editor?tool=ad-batch"
-            className="px-7 py-4 min-h-[48px] rounded-full border border-white/20 bg-black/60 backdrop-blur-md text-zinc-100 hover:text-white hover:bg-white/10 hover:border-white/35 font-bold text-sm tracking-wide transition-all flex items-center justify-center"
+            className="text-sm font-semibold text-zinc-300 hover:text-white underline underline-offset-4 decoration-white/25 hover:decoration-white transition-colors inline-flex items-center gap-1.5"
           >
-            12-Angle Ad Studio
+            <span>Explore 12-Angle Ad Studio</span>
+            <Icons.ArrowRight className="w-3.5 h-3.5" />
           </Link>
+        </motion.div>
+
+        {/* Quiet Workflow Shortcuts & Proof */}
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-zinc-400 mb-4 z-20">
+          <Link to="/editor?tool=mockup" className="hover:text-white transition-colors">
+            450GSM Hoodie Drop
+          </Link>
+          <span className="text-zinc-700" aria-hidden="true">
+            /
+          </span>
+          <Link to="/tools/coreldraw-alternative" className="hover:text-white transition-colors">
+            Print Flyer (300 DPI CMYK)
+          </Link>
+          <span className="text-zinc-700" aria-hidden="true">
+            /
+          </span>
+          <Link to="/mcp" className="text-zinc-200 hover:text-white underline underline-offset-4 transition-colors">
+            Connect via MCP
+          </Link>
+          <span className="text-zinc-700" aria-hidden="true">
+            /
+          </span>
           <a
             href="https://wa.me/2348137502933?text=Hi%20Sulaiman%2C%20I%27d%20like%20a%2010-minute%20live%20Kreathief%20demo%20using%20one%20of%20our%20product%20photos."
             target="_blank"
             rel="noopener noreferrer"
-            className="px-6 py-4 min-h-[48px] rounded-full border border-amber-400/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 hover:text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center"
+            className="hover:text-white transition-colors"
           >
-            Book 10-Min Live Demo
+            Book 10-Min Demo
           </a>
-        </motion.div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-5 z-20">
-          <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500 mr-1">
-            Try instant preset:
-          </span>
-          <Link
-            to="/editor?tool=ad-batch"
-            className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors"
-          >
-            Skincare 12-Ad Pack
-          </Link>
-          <Link
-            to="/editor?tool=mockup"
-            className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors"
-          >
-            450GSM Hoodie Drop
-          </Link>
-          <Link
-            to="/tools/coreldraw-alternative"
-            className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors"
-          >
-            Print Flyer (300 DPI CMYK)
-          </Link>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-400 mb-6 z-20">
-          <span>Originality: Divergent Directions</span>
-          <span>Control: 100% Editable Layers</span>
-          <span>Production: PSD · SVG · 300 DPI CMYK · MP4</span>
-          <Link
-            to="/mcp"
-            className="text-amber-300 hover:text-amber-200 underline underline-offset-4 transition-colors"
-          >
-            Connect ChatGPT / Claude via MCP
-          </Link>
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500 mb-6 z-20">
+          <span>No Sign-Up Required to Try</span>
+          <span>100% Editable Layers</span>
+          <span>PSD · SVG · 300 DPI CMYK · MP4</span>
         </div>
 
         {/* 3D PRODUCT CANVAS PREVIEW */}

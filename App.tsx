@@ -3,6 +3,8 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-
 import { MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandLoader } from './components/BrandLoader';
+import { ToastContainer } from './components/Toast';
+import { useStore } from './store/useStore';
 
 const StudioShell = React.lazy(() => import('./StudioShell'));
 const LandingPage = React.lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
@@ -155,6 +157,8 @@ function isPublicMarketingRoute(pathname: string, search: string): boolean {
 const App: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const toasts = useStore((state) => state.toasts);
+  const removeToast = useStore((state) => state.removeToast);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
 
   useEffect(() => {
@@ -178,6 +182,10 @@ const App: React.FC = () => {
     navigate('/auth?mode=signup&redirect=/editor');
   };
 
+  const handleEnterGuestStudio = () => {
+    navigate('/editor?tool=studio');
+  };
+
   if (!isPublicMarketingRoute(location.pathname, location.search)) {
     return (
       <MotionConfig reducedMotion="user">
@@ -198,7 +206,10 @@ const App: React.FC = () => {
       <ErrorBoundary componentName="Kreathief Studio" variant="fullscreen">
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
-            <Route path="/" element={<LandingPage onGetStarted={handleStartAuth} onTryGuest={handleStartAuth} />} />
+            <Route
+              path="/"
+              element={<LandingPage onGetStarted={handleStartAuth} onTryGuest={handleEnterGuestStudio} />}
+            />
             <Route path="/node" element={<NodeWorkspaceLanding />} />
             <Route path="/blog" element={<BlogList />} />
             <Route path="/blog/:id" element={<BlogPostView />} />
@@ -253,6 +264,7 @@ const App: React.FC = () => {
             />
           </Suspense>
         )}
+        <ToastContainer toasts={toasts} onRemove={removeToast} />
       </ErrorBoundary>
     </MotionConfig>
   );

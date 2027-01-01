@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Icons } from '../../constants';
 import { Footer } from '../landing/BlogAndFooter';
+import { MorphingNavPill } from '../ui/MorphingNavPill';
 
 export type MarketingNavSection =
   | 'home'
@@ -97,13 +97,13 @@ const NAV_ITEMS: Array<{ label: string; to: string; section: MarketingNavSection
 export const MarketingShell: React.FC<MarketingShellProps> = ({
   activeSection,
   ctaLabel = 'Get Started',
-  ctaHref = '/auth?mode=signup&redirect=/editor',
+  ctaHref = '/editor?tool=studio',
   onCtaClick,
   heroBackdrop = '/images/hero_slide_1.webp',
   showFinalCta = true,
   finalCtaTitle = 'Your creative era',
   finalCtaAccent = 'starts today.',
-  finalCtaSubtitle = 'Join 10,000+ creators pushing the boundaries of editable AI layouts, 3D mockups, and vector precision.',
+  finalCtaSubtitle = 'Create editable AI layouts, 3D mockups, and 300 DPI CMYK print files in one browser studio.',
   finalCtaLabel = 'Launch Studio',
   children,
 }) => {
@@ -225,61 +225,33 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({
               ) : (
                 <Link
                   to={ctaHref}
-                  className="bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black px-3.5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-black tracking-wide whitespace-nowrap shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_12px_rgba(255,255,255,0.1)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_6px_20px_rgba(255,255,255,0.2)] transition-all transform hover:scale-105 active:scale-95"
+                  className="bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black px-4 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-black tracking-wide whitespace-nowrap shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_12px_rgba(255,255,255,0.1)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_6px_20px_rgba(255,255,255,0.2)] transition-all transform hover:scale-105 active:scale-95"
                 >
                   {ctaLabel}
                 </Link>
               )}
-
-              <button
-                type="button"
-                aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                aria-expanded={isMobileMenuOpen}
-                className="md:hidden p-2 text-gray-400 hover:text-white transition-colors"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              >
-                {isMobileMenuOpen ? <Icons.X className="w-6 h-6" /> : <Icons.Menu className="w-6 h-6" />}
-              </button>
             </div>
           </div>
-
-          <motion.div
-            initial={false}
-            animate={isMobileMenuOpen ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
-            className="md:hidden overflow-hidden bg-[#08080d] border-b border-white/5 px-6"
-          >
-            <div className="flex flex-col py-7 gap-5">
-              {NAV_ITEMS.map((item) =>
-                item.isAnchor ? (
-                  <a
-                    key={item.label}
-                    href={item.to}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                  >
-                    {item.label}
-                  </a>
-                ) : (
-                  <Link
-                    key={item.label}
-                    to={item.to}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                )
-              )}
-              <Link
-                to="/auth?mode=signin"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full py-3.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold tracking-wider text-white text-center block"
-              >
-                Sign In
-              </Link>
-            </div>
-          </motion.div>
         </nav>
+
+        <MorphingNavPill
+          isOpen={isMobileMenuOpen}
+          onToggle={() => setIsMobileMenuOpen((prev) => !prev)}
+          onClose={() => setIsMobileMenuOpen(false)}
+          primaryItems={NAV_ITEMS.filter((item) => item.section !== 'arena').map((item) => ({
+            label: item.label,
+            to: item.to,
+            isAnchor: item.isAnchor,
+            active: activeSection === item.section,
+          }))}
+          secondaryItems={[
+            { label: 'Arena', to: '/arena' },
+            { label: 'Sign In', to: '/auth?mode=signin' },
+          ]}
+          ctaLabel={ctaLabel}
+          onCtaClick={onCtaClick}
+          ctaHref={onCtaClick ? undefined : ctaHref}
+        />
       </header>
 
       <div id="main-content" className="relative z-10 flex-1 pt-20 sm:pt-24">
