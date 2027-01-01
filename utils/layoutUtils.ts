@@ -181,16 +181,19 @@ export const tidyUpLayers = (layers: Layer[]): { id: string; changes: Partial<La
   const avgWidth = layers.reduce((acc, l) => acc + Math.max(1, l.width), 0) / count;
   const avgHeight = layers.reduce((acc, l) => acc + Math.max(1, l.height || l.width), 0) / count;
 
-  // Sort layers by their current position to preserve relative order (top-to-bottom, left-to-right)
-  const rowBucket = Math.max(40, Math.round(avgHeight * 0.55));
-  const sorted = [...layers].sort((a, b) => {
-    const rowA = Math.round((a.y - minY) / rowBucket);
-    const rowB = Math.round((b.y - minY) / rowBucket);
-    if (rowA !== rowB) {
-      return rowA - rowB;
+  // Cluster layers into visual rows using adaptive Y-band tolerance, then sort each row left-to-right by X
+  const rowTolerance = Math.max(48, Math.round(avgHeight * 0.75));
+  const byY = [...layers].sort((a, b) => a.y - b.y);
+  const visualRows: Layer[][] = [];
+  for (const layer of byY) {
+    const currentRow = visualRows[visualRows.length - 1];
+    if (!currentRow || layer.y - currentRow[0].y > rowTolerance) {
+      visualRows.push([layer]);
+    } else {
+      currentRow.push(layer);
     }
-    return a.x - b.x;
-  });
+  }
+  const sorted = visualRows.flatMap((row) => row.sort((a, b) => a.x - b.x));
 
   // Adaptive grid: if width is much larger than height, prefer more columns
   const aspectRatio = totalWidth / (totalHeight || 1);

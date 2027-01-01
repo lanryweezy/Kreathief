@@ -30,6 +30,12 @@ const CreateProjectModal = React.lazy(() =>
   import('./modals/CreateProjectModal').then((m) => ({ default: m.CreateProjectModal }))
 );
 const ShareModal = React.lazy(() => import('./modals/ShareModal').then((m) => ({ default: m.ShareModal })));
+const AlbumCoverCheckModal = React.lazy(() =>
+  import('./modals/AlbumCoverCheckModal').then((m) => ({ default: m.AlbumCoverCheckModal }))
+);
+const HumanizeControlPopover = React.lazy(() =>
+  import('./modals/HumanizeControlPopover').then((m) => ({ default: m.HumanizeControlPopover }))
+);
 const ReviewCommentsPanel = React.lazy(() =>
   import('./panels/ReviewCommentsPanel').then((m) => ({ default: m.ReviewCommentsPanel }))
 );
@@ -173,6 +179,53 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   useMcpDeepLinkImport();
 
   React.useEffect(() => {
+    if (!projectId || typeof window === 'undefined') {
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (url.pathname.startsWith('/editor') && url.searchParams.get('id') !== projectId) {
+      url.searchParams.set('id', projectId);
+      window.history.replaceState({}, '', `${url.pathname}?${url.searchParams.toString()}${url.hash}`);
+    }
+  }, [projectId]);
+
+  // Fast local IndexedDB write-through for offline & unsaved edits (QA-BUG-019):
+  // Instead of waiting for the 5-minute periodic autosave interval, persist unsaved changes
+  // to local IndexedDB within 1.2s and immediately on reconnect / pagehide so offline edits
+  // survive browser reload without data loss.
+  React.useEffect(() => {
+    if (!projectId) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const flushNow = () => {
+      const st = useStore.getState();
+      if (st.projectId && st.hasUnsavedChanges && !st.isSaving && st.autoSaveEnabled) {
+        void st.saveProject();
+      }
+    };
+    const unsub = useStore.subscribe((state, prevState) => {
+      if (state.hasUnsavedChanges && (state.artboards !== prevState.artboards || !prevState.hasUnsavedChanges)) {
+        if (timer) {
+          clearTimeout(timer);
+        }
+        timer = setTimeout(flushNow, 1200);
+      }
+    });
+    const onOnlineOrHide = () => flushNow();
+    window.addEventListener('online', onOnlineOrHide);
+    window.addEventListener('pagehide', onOnlineOrHide);
+    return () => {
+      unsub();
+      if (timer) {
+        clearTimeout(timer);
+      }
+      window.removeEventListener('online', onOnlineOrHide);
+      window.removeEventListener('pagehide', onOnlineOrHide);
+    };
+  }, [projectId]);
+
+  React.useEffect(() => {
     if (!import.meta.env.DEV) {
       return;
     }
@@ -193,6 +246,8 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   }, [selectedLayerIds]);
 
   const [showExport, setShowExport] = useState(false);
+  const [showCoverCheck, setShowCoverCheck] = useState(false);
+  const [showHumanize, setShowHumanize] = useState(false);
   const [showCarouselStudio, setShowCarouselStudio] = useState(false);
   const [showLaunchDrop, setShowLaunchDrop] = useState(false);
   const [launchDropMode, setLaunchDropMode] = useState<'launch-drop' | 'ad-batch'>('launch-drop');
@@ -409,6 +464,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       storageService.getProject(id).then((project) => {
         if (project) {
           useStore.getState().initializeProject(project);
+        } else {
+          // Join the shared room ID even when opening in a fresh same-origin tab before IndexedDB sync
+          useStore.getState().setProjectId(id);
         }
       });
     }
@@ -528,36 +586,86 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
   const [isNavigating, setIsNavigating] = useState(false);
 
+  const captureProjectThumbnailInBackground = useCallback(
+    (targetProjectId: string | null | undefined, artboardSnapshot: any, bgColor: string) => {
+      if (!targetProjectId || !artboardSnapshot) {
+        return;
+      }
+      const run = async () => {
+        try {
+          const { exportDesignToImage } = await import('../services/exportService');
+          const srcW = Math.max(1, artboardSnapshot.width || 1080);
+          const srcH = Math.max(1, artboardSnapshot.height || 1080);
+          const thumbScale = Math.min(1, 420 / Math.max(srcW, srcH));
+          const blob = await exportDesignToImage(artboardSnapshot.layers || [], {
+            width: Math.max(64, Math.round(srcW * thumbScale)),
+            height: Math.max(64, Math.round(srcH * thumbScale)),
+            format: 'jpeg',
+            quality: 0.72,
+            background: true,
+            backgroundColor: artboardSnapshot.backgroundColor || bgColor || '#ffffff',
+            textureOverlay: artboardSnapshot.textureOverlay || null,
+            artboardId: artboardSnapshot.id,
+            baseWidth: srcW,
+            baseHeight: srcH,
+          });
+          if (!blob || blob.size === 0) {
+            return;
+          }
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Thumbnail read failed'));
+            reader.readAsDataURL(blob);
+          });
+          if (dataUrl) {
+            await useStore.getState().updateProject(targetProjectId, { thumbnail: dataUrl });
+          }
+        } catch (err) {
+          log.warn('[Editor] Background thumbnail update skipped', { err });
+        }
+      };
+      // Yield so project creation / route transition paints immediately without blocking UI
+      setTimeout(() => {
+        void run();
+      }, 30);
+    },
+    []
+  );
+
   const handleBack = useCallback(async () => {
     setIsNavigating(true);
     try {
-      await useStore.getState().saveProject();
-      const thumb = await handleExportDataUrl();
-      if (projectId) {
-        await useStore.getState().updateProject(projectId, { thumbnail: thumb });
-      }
+      const store = useStore.getState();
+      const prevBoard = store.artboards?.find((a) => a.id === store.activeArtboardId) || store.artboards?.[0];
+      const prevBg = store.canvasBackgroundColor || '#ffffff';
+      await store.saveProject();
+      captureProjectThumbnailInBackground(
+        projectId,
+        prevBoard ? { ...prevBoard, layers: [...(prevBoard.layers || [])] } : null,
+        prevBg
+      );
     } catch (err) {
-      log.error('Failed to capture thumbnail on back', err);
+      log.error('Failed to save project on back', err);
     } finally {
       setIsNavigating(false);
     }
     onBack();
-  }, [onBack, handleExportDataUrl, projectId]);
+  }, [onBack, projectId, captureProjectThumbnailInBackground]);
 
   const handleSaveAndCreateNewProject = useCallback(
     async (size: { width: number; height: number; name: string }) => {
       try {
         const store = useStore.getState();
         const currentId = store.projectId;
+        const prevBoard = store.artboards?.find((a) => a.id === store.activeArtboardId) || store.artboards?.[0];
+        const prevBg = store.canvasBackgroundColor || '#ffffff';
         await store.saveProject();
-        try {
-          const thumb = await handleExportDataUrl();
-          if (currentId && thumb) {
-            await store.updateProject(currentId, { thumbnail: thumb });
-          }
-        } catch {
-          // Thumbnail capture is best-effort
-        }
+        captureProjectThumbnailInBackground(
+          currentId,
+          prevBoard ? { ...prevBoard, layers: [...(prevBoard.layers || [])] } : null,
+          prevBg
+        );
         const projectName = size.name?.trim() || `Untitled (${size.width}x${size.height})`;
         await store.createProject(projectName, size);
         useStore.getState().setSelectedLayerIds([]);
@@ -570,7 +678,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         useStore.getState().addToast?.('Could not create new project. Please try again.', 'error');
       }
     },
-    [handleExportDataUrl]
+    [captureProjectThumbnailInBackground]
   );
 
   const handleAddLogoToCanvas = (url: string) => {
@@ -627,11 +735,15 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
             <ErrorBoundary componentName="Sidebar" variant="widget">
               <Sidebar
                 isCollapsed={isSidebarCollapsed}
-                isAutoCollapsed={activeTab === NavTab.MOCKUP}
+                isAutoCollapsed={shouldAutoCollapse}
                 onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
                 onExpand={() => {
-                  if (useStore.getState().activeTab === NavTab.MOCKUP) {
-                    useStore.getState().setActiveTab(NavTab.TEMPLATES);
+                  const st = useStore.getState();
+                  if (st.activeTab === NavTab.MOCKUP) {
+                    st.setActiveTab(NavTab.TEMPLATES);
+                  }
+                  if (isCrushedScreen && st.showAIOverlay) {
+                    st.setShowAIOverlay(false);
                   }
                   setIsSidebarCollapsed(false);
                 }}
@@ -946,6 +1058,34 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 >
                   <Icons.Play className="w-3.5 h-3.5" />
                 </button>
+                <button
+                  onClick={() => setShowCoverCheck(true)}
+                  className={`px-2 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-[10px] font-bold ${
+                    showCoverCheck
+                      ? 'bg-white text-zinc-950 shadow-sm'
+                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                  title="Streaming Album Cover & 64px Thumbnail Check"
+                  aria-label="Open Streaming Album Cover Check"
+                  data-testid="open-album-cover-check"
+                >
+                  <Icons.Disc className="w-3.5 h-3.5" />
+                  <span className="hidden lg:inline">Cover Check</span>
+                </button>
+                <button
+                  onClick={() => setShowHumanize((prev) => !prev)}
+                  className={`px-2 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-[10px] font-bold ${
+                    showHumanize
+                      ? 'bg-amber-300 text-zinc-950 shadow-sm'
+                      : 'text-amber-200 hover:bg-white/10 hover:text-white'
+                  }`}
+                  title="Humanize / Anti-Slop 2027 (Micro-Jitter, Riso Ink Offset & Paper Grain)"
+                  aria-label="Toggle Humanize Analog Controls"
+                  data-testid="open-humanize-analog"
+                >
+                  <Icons.Magic className="w-3.5 h-3.5" />
+                  <span className="hidden lg:inline">Humanize</span>
+                </button>
               </div>
             </div>
 
@@ -993,19 +1133,62 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           >
             {/* Panel content (Unified Agent Interface) */}
             <div className="flex-1 overflow-y-auto custom-scrollbar flex flex-col relative">
-              <React.Suspense
-                fallback={
-                  <div className="flex items-center justify-center h-32">
-                    <BrandLoader size="sm" />
-                  </div>
-                }
-              >
-                <AssistantPanel
-                  getCanvasSnapshot={handleExportDataUrl || (async () => '')}
-                  onStartDesign={handleStartDesign}
-                  onClose={() => setShowAIOverlay(false)}
-                />
-              </React.Suspense>
+              {typeof navigator !== 'undefined' && navigator.onLine === false ? (
+                <div
+                  data-testid="agent-offline-fallback"
+                  className="p-6 flex flex-col items-center justify-center text-center h-full gap-3 text-zinc-300"
+                >
+                  <p className="text-sm font-semibold text-white">AI Assistant Unavailable Offline</p>
+                  <p className="text-xs text-zinc-400 leading-relaxed max-w-[280px]">
+                    Reconnect to the internet to run AI generation or critique. Your local canvas, layers, shapes,
+                    typography, and local save remain fully editable offline.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowAIOverlay(false)}
+                    className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
+                  >
+                    Close Agent Panel
+                  </button>
+                </div>
+              ) : (
+                <ErrorBoundary
+                  componentName="AssistantPanel"
+                  variant="widget"
+                  fallback={
+                    <div
+                      data-testid="agent-offline-fallback"
+                      className="p-6 flex flex-col items-center justify-center text-center h-full gap-3 text-zinc-300"
+                    >
+                      <p className="text-sm font-semibold text-white">Could Not Load AI Assistant</p>
+                      <p className="text-xs text-zinc-400 leading-relaxed max-w-[280px]">
+                        Check your connection and try again. Local canvas editing remains unaffected.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAIOverlay(false)}
+                        className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
+                      >
+                        Close Agent Panel
+                      </button>
+                    </div>
+                  }
+                >
+                  <React.Suspense
+                    fallback={
+                      <div className="flex items-center justify-center h-32">
+                        <BrandLoader size="sm" />
+                      </div>
+                    }
+                  >
+                    <AssistantPanel
+                      getCanvasSnapshot={handleExportDataUrl || (async () => '')}
+                      onStartDesign={handleStartDesign}
+                      onClose={() => setShowAIOverlay(false)}
+                    />
+                  </React.Suspense>
+                </ErrorBoundary>
+              )}
             </div>
           </div>
         )}
@@ -1152,6 +1335,14 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               onClose={() => setShowLaunchDrop(false)}
             />
           )}
+          {showCoverCheck && (
+            <AlbumCoverCheckModal
+              isOpen={showCoverCheck}
+              onClose={() => setShowCoverCheck(false)}
+              onOpenExport={() => setShowExport(true)}
+            />
+          )}
+          {showHumanize && <HumanizeControlPopover isOpen={showHumanize} onClose={() => setShowHumanize(false)} />}
           {showExport && (
             <ExportModal
               onClose={() => setShowExport(false)}

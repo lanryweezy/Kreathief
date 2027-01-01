@@ -6,6 +6,7 @@ import { corsHeaders, getOrigin, handleOptions } from '../_cors';
 import { checkAndDeductCredits, getFreepikCreditCost, refundCredits } from '../_credits';
 import { claimAsyncJobRefund, registerJobOwnership, verifyJobOwnershipWithMeta } from '../_jobOwnership';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
+import { moderatePromptText } from '../_moderation';
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 20;
@@ -117,6 +118,10 @@ function validateAndSanitizeFreepikPayload(
     const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
     if (!prompt || prompt.length > 2000) {
       return { ok: false, error: 'prompt is required and must be 2000 characters or fewer.' };
+    }
+    const moderation = moderatePromptText(prompt);
+    if (!moderation.allowed) {
+      return { ok: false, error: moderation.reason || 'Prompt blocked by safety policy.' };
     }
     const safeBody: Record<string, unknown> = { prompt };
 

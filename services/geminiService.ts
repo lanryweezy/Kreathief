@@ -14,6 +14,7 @@ import { safeParseJSON, retryWithBackoff } from '../utils/errorHandling';
 import { authFetch } from '../utils/authFetch';
 import { syncCreditsFromResponseHeaders } from '../utils/creditSync';
 import { getCurrentUserPlan, getSelectedAiModel, registerSelectedAiModelGetter } from './aiModelRegistry';
+import { AI_MODEL_ROLES, computeActualCallCostUsd, resolveModelId } from '../config/aiModelRegistry';
 import { selectTieredOpenRouterModel } from './aiDirector/tieredModelRouter';
 
 export { registerSelectedAiModelGetter };
@@ -41,23 +42,26 @@ export const geminiSchemaToJsonSchema = (schema: any): any => {
       out[key] = geminiSchemaToJsonSchema(value);
     }
   }
+  if (out.type === 'object' && out.properties && out.additionalProperties === undefined) {
+    out.additionalProperties = false;
+  }
   return out;
 };
 
 export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' | 'vision_critic';
 
 export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
-  planning: 'anthropic/claude-sonnet-5.6',
-  creative_chat: 'anthropic/claude-haiku-5.5',
-  fast_routing: 'anthropic/claude-haiku-5.5',
-  vision_critic: 'google/gemini-3.5-flash-lite',
+  planning: AI_MODEL_ROLES.planning,
+  creative_chat: AI_MODEL_ROLES.fast,
+  fast_routing: AI_MODEL_ROLES.tiny,
+  vision_critic: AI_MODEL_ROLES.vision,
 };
 
 export const selectReasoningModelForRole = (role: ReasoningModelRole, preferredModel?: string): string => {
   if (preferredModel && preferredModel.trim().length > 0) {
-    return preferredModel.trim();
+    return resolveModelId(preferredModel.trim(), 'reasoning');
   }
-  return REASONING_MODEL_PORTFOLIO[role] || 'anthropic/claude-sonnet-5.6';
+  return REASONING_MODEL_PORTFOLIO[role] || AI_MODEL_ROLES.reasoning;
 };
 
 export const buildOpenRouterPayload = (payload: any) => {
@@ -109,49 +113,32 @@ export const buildOpenRouterPayload = (payload: any) => {
     messages.push({ role: 'user', content: String(payload.contents) });
   }
 
-  // Map Gemini/internal model names to OpenRouter equivalents.
-  // Full OpenRouter IDs (containing '/') are passed through as-is.
-  const modelMap: Record<string, string> = {
-    'gemini-4-neon': 'google/gemini-4-neon',
-    'gemini-4-hydrogen': 'google/gemini-4-hydrogen',
-    'gemini-3.8-flash': 'google/gemini-3.8-flash',
-    'gemini-3.5-flash': 'google/gemini-3.5-flash',
-    'gemini-3.5-flash-lite': 'google/gemini-3.5-flash-lite',
-    'gemini-3.1-pro': 'google/gemini-3.1-pro-preview',
-    'gemini-3-flash': 'google/gemini-3-flash-preview',
-    'gemini-2.0-flash': 'anthropic/claude-haiku-5.5',
-    'gemini-2.5-flash': 'anthropic/claude-haiku-5.5',
-    'gemini-2.5-flash-preview': 'anthropic/claude-haiku-5.5',
-    'gemini-2.5-pro': 'anthropic/claude-sonnet-5.6',
-    'gemini-2.5-pro-preview': 'anthropic/claude-sonnet-5.6',
-    'claude-sonnet-4': 'anthropic/claude-sonnet-5.6',
-    'claude-opus-4': 'anthropic/claude-opus-5.6',
-    'claude-sonnet-5.5': 'anthropic/claude-sonnet-5.5',
-    'claude-sonnet-5.6': 'anthropic/claude-sonnet-5.6',
-    'claude-opus-5.5': 'anthropic/claude-opus-5.5',
-    'claude-opus-5.6': 'anthropic/claude-opus-5.6',
-    'claude-haiku-5.5': 'anthropic/claude-haiku-5.5',
-    'gpt-4o': 'openai/gpt-4o',
-    'gpt-4o-mini': 'openai/gpt-4o-mini',
-    'gpt-6-sol': 'openai/gpt-6-sol',
-    'gpt-6.2-astra': 'openai/gpt-6.2-astra',
-    'gpt-6.3-astra': 'openai/gpt-6.3-astra',
-    'deepseek-v4.1-flash': 'deepseek/deepseek-v4.1-flash',
-    'qwen-4-max': 'anthropic/claude-sonnet-5.6',
-    o3: 'openai/o3',
-    'llama-4-scout': 'meta-llama/llama-4-scout',
-  };
-  const rawModel = payload.modelName || getSelectedAiModel() || 'anthropic/claude-sonnet-5.6';
-  // If the model already looks like an OpenRouter path (contains '/'), use it directly.
-  const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'anthropic/claude-sonnet-5.6');
+  // Resolve model or role via the single shared AI model registry.
+  const rawModel = payload.modelName || getSelectedAiModel() || AI_MODEL_ROLES.reasoning;
+  const model = resolveModelId(rawModel, 'reasoning');
 
   const max_tokens = payload.generationConfig?.maxOutputTokens ?? 8192;
   const isJSON = payload.generationConfig?.responseMimeType === 'application/json';
   const schemaType = String(payload.generationConfig?.responseSchema?.type || '').toUpperCase();
   const useJsonObjectFormat = isJSON && schemaType !== 'ARRAY' && schemaType !== 'STRING';
 
+  let responseFormat: Record<string, any> | undefined;
   if (isJSON && payload.generationConfig?.responseSchema) {
-    const schemaText = JSON.stringify(geminiSchemaToJsonSchema(payload.generationConfig.responseSchema));
+    const jsonSchema = geminiSchemaToJsonSchema(payload.generationConfig.responseSchema);
+    if (schemaType === 'OBJECT' && jsonSchema?.properties) {
+      // Native OpenRouter Structured Outputs with strict schema enforcement (#10)
+      responseFormat = {
+        type: 'json_schema',
+        json_schema: {
+          name: 'kreathief_structured_response',
+          strict: true,
+          schema: jsonSchema,
+        },
+      };
+    } else if (useJsonObjectFormat) {
+      responseFormat = { type: 'json_object' };
+    }
+    const schemaText = JSON.stringify(jsonSchema);
     const expectedKind =
       schemaType === 'ARRAY'
         ? 'a single valid JSON array'
@@ -165,11 +152,35 @@ export const buildOpenRouterPayload = (payload: any) => {
     } else {
       messages.unshift({ role: 'system', content: directive.trim() });
     }
+  } else if (useJsonObjectFormat) {
+    responseFormat = { type: 'json_object' };
   }
+
+  // Apply OpenRouter/Anthropic ephemeral prompt prefix caching to long system prompts (#15)
+  const sysIdxForCache = messages.findIndex((m) => m.role === 'system');
+  if (
+    sysIdxForCache >= 0 &&
+    typeof messages[sysIdxForCache].content === 'string' &&
+    messages[sysIdxForCache].content.length >= 2048
+  ) {
+    messages[sysIdxForCache] = {
+      role: 'system',
+      content: [
+        {
+          type: 'text',
+          text: messages[sysIdxForCache].content,
+          cache_control: { type: 'ephemeral' },
+        },
+      ],
+    };
+  }
+
   const temperature =
     typeof payload.generationConfig?.temperature === 'number' ? payload.generationConfig.temperature : undefined;
 
-  return { endpoint, messages, model, max_tokens, isJSON, useJsonObjectFormat, temperature };
+  const task = typeof payload.task === 'string' && payload.task.trim() ? payload.task.trim() : undefined;
+
+  return { endpoint, messages, model, max_tokens, isJSON, useJsonObjectFormat, responseFormat, temperature, task };
 };
 
 export async function parseOpenRouterSseStream(
@@ -429,7 +440,7 @@ const stripJsonFences = (text: string, isJSON: boolean): string => {
 
 // Helper to call backend serverless endpoint — routed through OpenRouter
 export const callBackendGeminiAPI = async (payload: any) => {
-  const { endpoint, messages, model, max_tokens, isJSON, useJsonObjectFormat, temperature } =
+  const { endpoint, messages, model, max_tokens, isJSON, useJsonObjectFormat, responseFormat, temperature, task } =
     buildOpenRouterPayload(payload);
   const externalSignal: AbortSignal | undefined = payload?.signal;
 
@@ -453,10 +464,15 @@ export const callBackendGeminiAPI = async (payload: any) => {
 
         try {
           const reqBody: any = { model: targetModel, messages, max_tokens };
+          if (task) {
+            reqBody.task = task;
+          }
           if (temperature !== undefined) {
             reqBody.temperature = temperature;
           }
-          if (useJsonObjectFormat) {
+          if (responseFormat) {
+            reqBody.response_format = responseFormat;
+          } else if (useJsonObjectFormat) {
             reqBody.response_format = { type: 'json_object' };
           }
 
@@ -475,24 +491,47 @@ export const callBackendGeminiAPI = async (payload: any) => {
 
           if (response.ok) {
             const data = await response.json();
+            const executedModel =
+              response.headers?.get?.('X-Model-Executed') ||
+              data?._kreathief?.executedModel ||
+              data?.model ||
+              targetModel;
+            const didFallback =
+              response.headers?.get?.('X-Model-Fallback') === '1' || Boolean(data?._kreathief?.didFallback);
+            if (didFallback) {
+              log.warn('[GeminiService] Server executed fallback model', {
+                requested: targetModel,
+                executed: executedModel,
+              });
+            }
+            const costResult = computeActualCallCostUsd(executedModel, {
+              ...data?.usage,
+              ...(typeof data?._kreathief?.providerCostUsd === 'number'
+                ? { cost: data._kreathief.providerCostUsd }
+                : {}),
+            });
             import('./unitEconomicsTelemetry')
               .then(({ unitEconomicsTelemetry }) => {
-                const tokens = Number(data?.usage?.total_tokens || 1200);
-                const estUsd = targetModel.includes('pro') ? tokens * 0.000004 : tokens * 0.0000006;
                 unitEconomicsTelemetry.recordProviderCall({
                   projectId: 'active',
                   provider: 'openrouter',
-                  model: targetModel,
-                  estimatedUsd: Number(estUsd.toFixed(6)),
+                  model: executedModel,
+                  estimatedUsd: costResult.usd,
                   latencyMs: callLatencyMs,
-                  retried: false,
+                  retried: didFallback,
                   succeeded: true,
                 });
               })
               .catch(() => {});
             const rawText = data.choices?.[0]?.message?.content ?? data.text ?? '';
             const text = stripJsonFences(rawText, isJSON);
-            return { text, candidates: [{ content: { parts: [{ text }] } }] };
+            return {
+              text,
+              executedModel,
+              didFallback,
+              providerCostUsd: costResult.usd,
+              candidates: [{ content: { parts: [{ text }] } }],
+            };
           }
 
           const error: any = new Error(`OpenRouter API returned an error: ${response.status} ${response.statusText}`);

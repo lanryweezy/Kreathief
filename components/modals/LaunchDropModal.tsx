@@ -408,48 +408,56 @@ export const LaunchDropModal: React.FC<LaunchDropModalProps> = ({
     return next;
   };
 
-  const adBatch: GeneratedAdBatch = useMemo(
-    () =>
-      generateStaticAdBatch({
-        brandName: adBrandName,
-        productName: adProductName,
-        headline: adHeadline,
-        offerPrice: adOfferPrice,
-        compareAtPrice: adComparePrice,
-        ctaText: adCtaText,
-        productUrl: adProductUrl,
-        productImageUrl: adProductImage,
-        benefits: adBenefitsText
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .filter(Boolean),
-        customerQuote: adCustomerQuote,
-        customerName: adCustomerName,
-        proofStat: adProofStat,
-        proofStatLabel: adProofStatLabel,
-        styleId: adStyleId,
-        brandKit: selectedBrandKit,
-        lockBrandKit: adLockBrandKit,
-      }),
-    [
-      adBrandName,
-      adProductName,
-      adHeadline,
-      adOfferPrice,
-      adComparePrice,
-      adCtaText,
-      adProductUrl,
-      adProductImage,
-      adBenefitsText,
-      adCustomerQuote,
-      adCustomerName,
-      adProofStat,
-      adProofStatLabel,
-      adStyleId,
-      selectedBrandKit,
-      adLockBrandKit,
-    ]
-  );
+  const adBatch: GeneratedAdBatch = useMemo(() => {
+    const starter0 = AD_BATCH_STARTERS[0];
+    const customProductActive =
+      adBrandName.trim().toLowerCase() !== starter0.brandName.toLowerCase() ||
+      adProductName.trim().toLowerCase() !== starter0.productName.toLowerCase();
+    const cleanField = (val: string, starterVal: string) =>
+      customProductActive && val.trim() === starterVal.trim() ? undefined : val;
+    const resolvedBenefits = cleanField(adBenefitsText, starter0.benefitsText);
+
+    return generateStaticAdBatch({
+      brandName: adBrandName,
+      productName: adProductName,
+      headline: adHeadline,
+      offerPrice: adOfferPrice,
+      compareAtPrice: cleanField(adComparePrice, starter0.compareAtPrice),
+      ctaText: cleanField(adCtaText, starter0.ctaText),
+      productUrl: cleanField(adProductUrl, starter0.productUrl),
+      productImageUrl: adProductImage,
+      benefits: resolvedBenefits
+        ? resolvedBenefits
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+        : undefined,
+      customerQuote: cleanField(adCustomerQuote, starter0.customerQuote),
+      customerName: cleanField(adCustomerName, starter0.customerName),
+      proofStat: adProofStat,
+      proofStatLabel: adProofStatLabel,
+      styleId: adStyleId,
+      brandKit: selectedBrandKit,
+      lockBrandKit: adLockBrandKit,
+    });
+  }, [
+    adBrandName,
+    adProductName,
+    adHeadline,
+    adOfferPrice,
+    adComparePrice,
+    adCtaText,
+    adProductUrl,
+    adProductImage,
+    adBenefitsText,
+    adCustomerQuote,
+    adCustomerName,
+    adProofStat,
+    adProofStatLabel,
+    adStyleId,
+    selectedBrandKit,
+    adLockBrandKit,
+  ]);
 
   const visibleAds = useMemo(
     () => (adPlacementFilter === 'all' ? adBatch.ads : adBatch.ads.filter((a) => a.aspectLabel === adPlacementFilter)),

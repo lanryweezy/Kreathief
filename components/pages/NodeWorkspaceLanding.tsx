@@ -3,7 +3,6 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icons } from '../../constants';
 import { SEO } from '../SEO';
-import { OptimizedPicture } from '../ui/OptimizedPicture';
 import {
   MarketingShell,
   MARKETING_CARD_CLASS,
@@ -173,16 +172,15 @@ export const NodeWorkspaceLanding: React.FC = () => {
             transition={{ duration: 0.8 }}
             className="w-full md:w-1/2"
           >
-            <div className="aspect-square rounded-[28px] bg-[#0e0e16] border border-white/15 overflow-hidden relative shadow-[0_30px_90px_rgba(0,0,0,0.65)] p-2">
-              <OptimizedPicture
-                src="/images/bento_grid_features_1772681955750.webp"
-                avifSrc="/images/bento_grid_features_1772681955750.avif"
-                alt="Visual Workspace"
-                width={1200}
-                height={1200}
+            <div className="aspect-[16/10] rounded-[28px] bg-[#0e0e16] border border-white/15 overflow-hidden relative shadow-[0_30px_90px_rgba(0,0,0,0.65)] p-2">
+              <img
+                src="/showcase/shots/node-studio-ai-flow.png"
+                alt="Kreathief Node Engine live 5-node visual AI workflow pipeline"
+                width={1440}
+                height={900}
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-cover rounded-[22px] relative z-10"
+                className="w-full h-full object-cover object-left-top rounded-[22px] relative z-10"
               />
             </div>
           </motion.div>
@@ -214,16 +212,15 @@ export const NodeWorkspaceLanding: React.FC = () => {
             transition={{ duration: 0.8 }}
             className="w-full md:w-1/2"
           >
-            <div className="aspect-square rounded-[28px] bg-[#0e0e16] border border-white/15 overflow-hidden relative shadow-[0_30px_90px_rgba(0,0,0,0.65)] p-2">
-              <OptimizedPicture
-                src="/images/mockup_google_1790408643182.webp"
-                avifSrc="/images/mockup_google_1790408643182.avif"
-                alt="Multi-Model"
-                width={1200}
-                height={1200}
+            <div className="aspect-[16/10] rounded-[28px] bg-[#0e0e16] border border-white/15 overflow-hidden relative shadow-[0_30px_90px_rgba(0,0,0,0.65)] p-2">
+              <img
+                src="/showcase/shots/node-graph.png"
+                alt="Kreathief multi-model node palette with FLUX, Gemini, Recraft, Seedream, Kling and 32 workflow templates"
+                width={1440}
+                height={900}
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-cover rounded-[22px] relative z-10"
+                className="w-full h-full object-cover object-left-top rounded-[22px] relative z-10"
               />
             </div>
           </motion.div>

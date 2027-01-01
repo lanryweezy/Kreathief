@@ -178,8 +178,12 @@ export function classifyUserIntentFast(context: IntentClassificationContext): De
     };
   }
 
-  // Rule 2.5: Accessibility / Audit (must run before in-place edit rules so "critique contrast" audits instead of editing)
-  if (/\b(score|audit|critique|review this|analyze this|check contrast|wcag|compliance)\b/i.test(rawPrompt)) {
+  // Rule 2.5: Accessibility / Audit (must run before in-place edit rules so "critique contrast" or "fix contrast" audits/repairs deterministically)
+  if (
+    /\b(score|audit|critique|review this|analyze this|check contrast|fix(?: text)? contrast|low contrast|wcag|compliance)\b/i.test(
+      rawPrompt
+    )
+  ) {
     return {
       decision: 'accessibility_audit',
       confidence: 0.96,

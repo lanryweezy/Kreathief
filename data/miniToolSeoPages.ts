@@ -1824,4 +1824,94 @@ export const MINI_TOOL_SEO_PAGES: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['static-ad-batch-generator', 'launch-video-maker', 'free-3d-mascots'],
   },
+
+  'coreldraw-alternative': {
+    slug: 'coreldraw-alternative',
+    category: 'tool',
+    title: 'Free Online CorelDRAW Alternative for Mac, Windows & Print Shops',
+    metaTitle: 'CorelDRAW Alternative Online & Mac — Vector Booleans & CMYK PDF | Kreathief',
+    metaDescription:
+      'Browser-native CorelDRAW alternative for Mac, Windows, and print shops. Pen tool, vector Booleans, layered PSD, SVG, and 300 DPI CMYK PDF with bleed & crop marks.',
+    badge: 'Browser Print & Vector Studio',
+    headline: 'A browser-native CorelDRAW alternative built for real print shops.',
+    subheadline:
+      'Skip expensive Windows-only updates and cracked installers. Run Pen Tool vectors, Boolean shapes, layered PSD handoffs, and press-ready 300 DPI FOGRA39 CMYK PDFs with bleed and crop marks on Mac, Windows, or Chromebook.',
+    heroCta: 'Open Vector & Print Studio',
+    editorToolParam: 'draw',
+    demoType: 'vector',
+    benefits: [
+      {
+        title: 'Runs on Mac, Windows & Chromebook (Zero Install)',
+        description:
+          'Open your print and vector workspace in Chrome or Safari in seconds — no heavy desktop suite, license dongles, or painful update fees.',
+        iconName: 'Zap',
+      },
+      {
+        title: 'Pen Tool & Multi-Shape Vector Booleans',
+        description:
+          'Build logos, sign layouts, and emblems with Bezier paths plus Union, Subtract, Intersect, and Exclude operations across geometric shapes and paths.',
+        iconName: 'PenTool',
+      },
+      {
+        title: 'True 300 DPI FOGRA39 CMYK PDF With Bleed & Crop Marks',
+        description:
+          'Export commercial press-ready PDFs with 3mm bleed, trim boxes, registration crop marks, CMYK soft-proofing, and automatic 300 DPI preflight checks.',
+        iconName: 'Printer',
+      },
+      {
+        title: 'Free SVG, Layered PSD & Local Paystack NGN / Stripe Billing',
+        description:
+          'Export editable SVG and non-flattened multi-layer PSD files free, with flexible Paystack Naira and global Stripe plans instead of a $549 license wall.',
+        iconName: 'Layers',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Open Kreathief on Mac, Windows, or Chromebook',
+        description:
+          'Launch a print poster, flyer, business card, or roll-up banner preset in your browser — or import existing SVG, PDF, or PSD artwork.',
+      },
+      {
+        step: '02',
+        title: 'Design with Vectors, Booleans & Editable AI Layers',
+        description:
+          'Combine Pen Tool paths, multi-shape Booleans, exact typography, and optional AI layout assistance while keeping every element clickable and editable.',
+      },
+      {
+        step: '03',
+        title: 'Run Preflight & Export 300 DPI CMYK PDF or SVG',
+        description:
+          'Enable CMYK Soft Proof, verify resolution and trim margins, and download press-ready PDF with bleed and crop marks, SVG, or layered PSD.',
+      },
+    ],
+    overview: [
+      'Print shops, sign makers, and independent designers across Nigeria, Africa, India, Indonesia, and Europe have relied on CorelDRAW for decades because basic social tools like Canva lack real vector Booleans, Pen Tool control, native layered PSDs, and press-ready CMYK PDF bleed handling. Yet CorelDRAW locks teams into expensive annual updates, awkward Mac support, and desktop-only files.',
+      'Kreathief delivers the exact print and vector production tools print shops use daily — Pen Tool Bezier editing, Union/Subtract/Intersect/Exclude Booleans, 300 DPI FOGRA39 CMYK PDFs with bleed and crop marks, live SVG text, and non-flattened PSD exports — directly in the browser alongside 12-angle static ad batches and 450GSM apparel mockups.',
+      'Honest migration note: legacy binary .cdr files are proprietary to CorelDRAW. To move an old .cdr archive into Kreathief cleanly, export it once as .svg or .pdf from CorelDRAW and import it directly into Kreathief as editable layers.',
+    ],
+    faqs: [
+      {
+        question: 'Does Kreathief work as a CorelDRAW alternative on MacBook?',
+        answer:
+          'Yes. Kreathief runs natively in Chrome, Safari, Arc, and Edge on Apple Silicon and Intel MacBooks, Windows PCs, and Chromebooks with zero installation.',
+      },
+      {
+        question: 'Can I export 300 DPI CMYK PDF files with bleed and crop marks for commercial printing?',
+        answer:
+          'Yes. Kreathief includes CMYK soft-proofing, 300 DPI print preflight checks, trim boxes, and FOGRA39 CMYK PDF export with configurable bleed and crop marks.',
+      },
+      {
+        question: 'Can Kreathief open legacy .cdr files directly?',
+        answer:
+          'Binary .cdr files are proprietary to CorelDRAW. Save legacy .cdr files once as .svg or .pdf and import them straight into Kreathief to keep editing and exporting without lock-in.',
+      },
+      {
+        question: 'Does Kreathief support vector Boolean operations like Weld, Trim, and Intersect?',
+        answer:
+          'Yes. Select any two or more geometric shapes or vector paths in Kreathief to run Union (Weld), Subtract (Trim), Intersect, and Exclude directly from the top toolbar and export clean SVG paths.',
+      },
+    ],
+    relatedSlugs: ['cmyk-print-pdf', 'psd-editor-online', 'church-flyer-maker'],
+  },
 };

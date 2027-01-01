@@ -5,6 +5,8 @@
  * both Vercel Node.js and Edge runtimes without heavy SDK dependencies.
  */
 
+import { computeActualCallCostUsd, getModelPricing } from '../config/aiModelRegistry.js';
+
 export interface CreditCheckResult {
   allowed: boolean;
   remaining: number | null;
@@ -30,18 +32,38 @@ const NON_PAID_PLANS = new Set(['', 'free', 'starter', 'guest', 'none', 'cancele
 const INACTIVE_SUB_STATUSES = new Set(['canceled', 'cancelled', 'past_due', 'unpaid', 'expired', 'incomplete_expired']);
 
 /**
- * Tiered AI credit cost by OpenRouter LLM model so heavy reasoning models are
- * metered fairly while fast routing/editing models stay at 1 credit.
+ * Base upfront deposit for an OpenRouter LLM call derived from the shared model registry.
+ * Post-call reconciliation via `calculateTokenMeteredCredits` scales final billing
+ * proportionally with actual provider cost / token usage (#11).
  */
 export function getOpenRouterCreditCost(model?: string): number {
   if (!model) {
     return 1;
   }
-  const lower = model.toLowerCase();
-  if (/opus|\/o3\b|gpt-6\.[23]/i.test(lower)) {
-    return 2;
+  return getModelPricing(model).creditCost;
+}
+
+/**
+ * Computes actual token-metered credits for an OpenRouter completion from provider-reported
+ * USD cost (preferred) or exact input/output token pricing in `config/aiModelRegistry.ts`.
+ * Priced at $0.015 per credit, bounded [1, 25] so huge multi-thousand-token frontier calls
+ * are metered fairly while small calls stay at 1 credit.
+ */
+export function calculateTokenMeteredCredits(
+  executedModel: string,
+  usage?: {
+    cost?: number;
+    total_cost?: number;
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
   }
-  return 1;
+): { credits: number; costUsd: number; costSource: 'provider' | 'registry_tokens' } {
+  const { usd, source } = computeActualCallCostUsd(executedModel, usage);
+  const USD_PER_CREDIT = 0.015;
+  const computed = usd > 0 ? Math.ceil(usd / USD_PER_CREDIT) : getOpenRouterCreditCost(executedModel);
+  const credits = Math.max(1, Math.min(25, computed));
+  return { credits, costUsd: usd, costSource: source };
 }
 
 /**

@@ -1825,7 +1825,8 @@ export const TextLayerItem = React.memo(
               writingMode: textLayer.writingMode === 'vertical-rl' ? 'vertical-rl' : 'horizontal-tb',
               textOrientation: textLayer.writingMode === 'vertical-rl' ? 'mixed' : undefined,
               whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
+              wordBreak: 'normal',
+              overflowWrap: 'break-word',
               ...getTextShadowStyle(textLayer),
               ...(textLayer.textStroke && typeof textLayer.textStroke === 'object'
                 ? {

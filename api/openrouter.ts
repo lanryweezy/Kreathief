@@ -3,13 +3,51 @@ import { isPrivateOrBlockedHostname } from '../utils/ssrfGuard.js';
 import { requireAuth } from './_auth.js';
 import { corsHeaders, getOrigin } from './_cors.js';
 import {
+  calculateTokenMeteredCredits,
   checkAndDeductCredits,
   getOpenRouterCreditCost,
   getOpenRouterVideoCreditCost,
   refundCredits,
 } from './_credits.js';
 import { claimAsyncJobRefund, registerJobOwnership, verifyJobOwnershipWithMeta } from './_jobOwnership.js';
+import { extractTextFromOpenRouterMessages, moderatePromptText } from './_moderation.js';
+import { resolveServerTaskPrompt } from './_taskPrompts.js';
 import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
+import {
+  ALLOWED_OPENROUTER_MODELS,
+  OPENROUTER_MODEL_FALLBACKS,
+  computeActualCallCostUsd,
+} from '../config/aiModelRegistry.js';
+
+const MAX_TOTAL_PROMPT_CHARS = 180_000;
+const MAX_SINGLE_MESSAGE_CHARS = 80_000;
+const RETRYABLE_UPSTREAM_STATUSES = new Set([429, 502, 503, 504]);
+
+function measureMessagesPayloadChars(messages: unknown[]): { total: number; maxSingle: number } {
+  let total = 0;
+  let maxSingle = 0;
+  for (const msg of messages) {
+    if (!msg || typeof msg !== 'object') {
+      continue;
+    }
+    const content = (msg as Record<string, unknown>).content;
+    let len = 0;
+    if (typeof content === 'string') {
+      len = content.length;
+    } else if (Array.isArray(content)) {
+      for (const part of content) {
+        if (part && typeof part === 'object' && typeof (part as Record<string, unknown>).text === 'string') {
+          len += String((part as Record<string, unknown>).text).length;
+        }
+      }
+    }
+    total += len;
+    if (len > maxSingle) {
+      maxSingle = len;
+    }
+  }
+  return { total, maxSingle };
+}
 
 export const config = {
   runtime: 'nodejs',
@@ -263,6 +301,15 @@ async function handleOpenRouterVideoRequest(
     if (!isUpscaleModel && !rawPrompt) {
       applyHeaders(res, noStoreHeaders());
       return res.status(400).json({ error: 'A prompt is required to generate or edit video.' });
+    }
+    if (rawPrompt) {
+      const videoMod = moderatePromptText(rawPrompt);
+      if (!videoMod.allowed) {
+        applyHeaders(res, noStoreHeaders());
+        return res
+          .status(400)
+          .json({ error: videoMod.reason || 'Prompt blocked by safety policy.', code: 'CONTENT_MODERATION_BLOCKED' });
+      }
     }
 
     const frameImages = sanitizeFrameImages(body.frame_images);
@@ -736,7 +783,8 @@ export default async function handler(req: any, res: any) {
 
     const {
       model,
-      messages,
+      messages: rawMessages,
+      task: rawTask,
       max_tokens: rawMaxTokens = 4096,
       temperature,
       stream = false,
@@ -744,52 +792,46 @@ export default async function handler(req: any, res: any) {
       tools,
       tool_choice,
     } = body;
-    const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), 8192);
+    const serverTaskSpec = resolveServerTaskPrompt(rawTask);
+    const maxTokensCeiling = serverTaskSpec ? serverTaskSpec.maxTokensCap : 8192;
+    const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), maxTokensCeiling);
 
-    if (!model || !Array.isArray(messages) || messages.length === 0 || messages.length > 80) {
+    if (!model || !Array.isArray(rawMessages) || rawMessages.length === 0 || rawMessages.length > 80) {
       applyHeaders(res, noStoreHeaders());
       return res.status(400).json({ error: 'Missing or invalid required fields: model, messages' });
     }
 
-    const ALLOWED_MODELS = [
-      'google/gemini-4-neon',
-      'google/gemini-4-hydrogen',
-      'google/gemini-4-carbon',
-      'google/gemini-4-argon',
-      'google/gemini-3.8-flash',
-      'google/gemini-3.7-flash',
-      'google/gemini-3.6-flash',
-      'google/gemini-3.5-flash',
-      'google/gemini-3.5-flash-lite',
-      'google/gemini-3.1-pro-preview',
-      'google/gemini-3-flash-preview',
-      'google/gemini-2.5-flash',
-      'google/gemini-2.5-flash-lite',
-      'google/gemini-2.5-pro',
-      'google/gemini-2.5-pro-preview',
-      'openai/gpt-4o',
-      'openai/gpt-4o-mini',
-      'openai/o3',
-      'openai/gpt-6-sol',
-      'openai/gpt-6.2-astra',
-      'openai/gpt-6.3-astra',
-      'anthropic/claude-sonnet-4',
-      'anthropic/claude-opus-4',
-      'anthropic/claude-sonnet-5.5',
-      'anthropic/claude-sonnet-5.6',
-      'anthropic/claude-opus-5.5',
-      'anthropic/claude-opus-5.6',
-      'anthropic/claude-haiku-5.5',
-      'deepseek/deepseek-v4.1-flash',
-      'qwen/qwen-4-max',
-      'meta-llama/llama-4-scout',
-      'nvidia/llama-3.3-nemotron-super-49b-v1.5',
-      'nvidia/nemotron-4-mini',
-      'mistralai/mistral-5-flash',
-      'mistralai/mistral-5-nano',
-    ];
+    // When a known `task` is specified, enforce the authoritative server-side system prompt (#13)
+    const messages = serverTaskSpec
+      ? [
+          { role: 'system', content: serverTaskSpec.systemPrompt },
+          ...rawMessages.filter((m: any) => !(m && typeof m === 'object' && m.role === 'system')),
+        ]
+      : rawMessages;
 
-    if (!ALLOWED_MODELS.includes(model)) {
+    const promptSize = measureMessagesPayloadChars(messages);
+    if (promptSize.total > MAX_TOTAL_PROMPT_CHARS || promptSize.maxSingle > MAX_SINGLE_MESSAGE_CHARS) {
+      applyHeaders(res, noStoreHeaders());
+      return res.status(413).json({
+        error: `Prompt exceeds maximum allowed size (${MAX_TOTAL_PROMPT_CHARS} chars total, ${MAX_SINGLE_MESSAGE_CHARS} per message).`,
+      });
+    }
+
+    const userPromptText = extractTextFromOpenRouterMessages(messages);
+    const moderation = moderatePromptText(userPromptText);
+    if (!moderation.allowed) {
+      console.warn('[OpenRouter API] Prompt blocked by moderation', {
+        category: moderation.category,
+        userId: authUser?.id,
+      });
+      applyHeaders(res, noStoreHeaders());
+      return res.status(400).json({
+        error: moderation.reason || 'Prompt blocked by safety policy.',
+        code: 'CONTENT_MODERATION_BLOCKED',
+      });
+    }
+
+    if (!ALLOWED_OPENROUTER_MODELS.includes(model)) {
       applyHeaders(res, noStoreHeaders());
       return res.status(403).json({ error: 'Model not allowed' });
     }
@@ -826,35 +868,34 @@ export default async function handler(req: any, res: any) {
           : undefined);
     const safeTools = sanitizeTools(tools);
     const safeToolChoice = safeTools ? sanitizeToolChoice(tool_choice) : undefined;
-
-    const VERIFIED_MODEL_FALLBACKS: Record<string, string> = {
-      'anthropic/claude-sonnet-5.6': 'anthropic/claude-sonnet-5.5',
-      'anthropic/claude-opus-5.6': 'anthropic/claude-opus-5.5',
-      'anthropic/claude-sonnet-5.5': 'anthropic/claude-sonnet-4',
-      'anthropic/claude-opus-5.5': 'anthropic/claude-opus-4',
-      'anthropic/claude-haiku-5.5': 'google/gemini-2.5-flash',
-      'google/gemini-4-neon': 'google/gemini-2.5-pro',
-      'google/gemini-4-hydrogen': 'google/gemini-2.5-pro',
-      'google/gemini-4-carbon': 'google/gemini-2.5-flash',
-      'google/gemini-4-argon': 'google/gemini-2.5-flash',
-      'google/gemini-3.8-flash': 'google/gemini-2.5-flash',
-      'google/gemini-3.7-flash': 'google/gemini-2.5-flash',
-      'google/gemini-3.6-flash': 'google/gemini-2.5-flash',
-      'google/gemini-3.5-flash': 'google/gemini-2.5-flash',
-      'google/gemini-3.5-flash-lite': 'google/gemini-2.5-flash-lite',
-      'openai/gpt-6-sol': 'openai/gpt-4o',
-      'openai/gpt-6.2-astra': 'openai/gpt-4o',
-      'openai/gpt-6.3-astra': 'openai/gpt-6.2-astra',
-      'deepseek/deepseek-v4.1-flash': 'google/gemini-2.5-flash',
-      'qwen/qwen-4-max': 'anthropic/claude-sonnet-4',
-      'nvidia/llama-3.3-nemotron-super-49b-v1.5': 'google/gemini-2.5-flash-lite',
-      'nvidia/nemotron-4-mini': 'google/gemini-2.5-flash-lite',
-      'mistralai/mistral-5-flash': 'google/gemini-2.5-flash-lite',
-      'mistralai/mistral-5-nano': 'google/gemini-2.5-flash-lite',
-    };
+    const isStrictJsonSchema =
+      body.response_format &&
+      typeof body.response_format === 'object' &&
+      (body.response_format as Record<string, unknown>).type === 'json_schema';
 
     const supportsTemperature = (targetModel: string) =>
       !/claude-(?:opus|sonnet|haiku)-5\.|gpt-6\.|\/o3\b/i.test(targetModel);
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 55_000);
+    // Abort upstream model call immediately if the client closes/cancels the connection
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        controller.abort();
+      }
+    };
+    if (typeof req?.on === 'function') {
+      req.on('close', onClientClose);
+    }
+
+    const cleanupConnectionListeners = () => {
+      clearTimeout(timeout);
+      if (typeof req?.off === 'function') {
+        req.off('close', onClientClose);
+      } else if (typeof req?.removeListener === 'function') {
+        req.removeListener('close', onClientClose);
+      }
+    };
 
     const callUpstream = (targetModel: string) =>
       fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -876,6 +917,7 @@ export default async function handler(req: any, res: any) {
             temperature <= 2 && { temperature }),
           ...(body.response_format &&
             typeof body.response_format === 'object' && { response_format: body.response_format }),
+          ...(isStrictJsonSchema && { provider: { require_parameters: true } }),
           ...(resolvedReasoning && { reasoning: resolvedReasoning }),
           ...(safeTools && { tools: safeTools }),
           ...(safeToolChoice !== undefined && { tool_choice: safeToolChoice }),
@@ -883,48 +925,109 @@ export default async function handler(req: any, res: any) {
         signal: controller.signal,
       });
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 55_000);
+    const callWithBoundedRetry = async (targetModel: string, maxRetries = 2): Promise<Response> => {
+      let resAttempt = await callUpstream(targetModel);
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        if (resAttempt.ok || !RETRYABLE_UPSTREAM_STATUSES.has(resAttempt.status) || controller.signal.aborted) {
+          break;
+        }
+        const delayMs = Math.min(2000, 350 * Math.pow(2, attempt - 1));
+        console.warn('[OpenRouter API] Retrying transient upstream status', {
+          model: targetModel,
+          status: resAttempt.status,
+          attempt,
+          delayMs,
+        });
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        if (controller.signal.aborted) {
+          break;
+        }
+        resAttempt = await callUpstream(targetModel);
+      }
+      return resAttempt;
+    };
+
+    let executedModel = model;
+    let didFallback = false;
     let response: Response;
     try {
-      response = await callUpstream(model);
-      // Automatic 1-hop failover when an upstream OpenRouter model slug is unavailable (400/404)
-      const fallbackModel = VERIFIED_MODEL_FALLBACKS[model];
-      if (
+      response = await callWithBoundedRetry(model, 2);
+      // Verified 1-hop failover when requested model is unavailable (400/404) or exhausted (429/5xx)
+      const fallbackModel = OPENROUTER_MODEL_FALLBACKS[model];
+      const shouldFallback =
         !response.ok &&
-        (response.status === 400 || response.status === 404) &&
+        (response.status === 400 || response.status === 404 || response.status === 429 || response.status >= 500) &&
         fallbackModel &&
-        fallbackModel !== model
-      ) {
-        console.warn('[OpenRouter API] Retrying with verified fallback model', {
+        fallbackModel !== model &&
+        !controller.signal.aborted;
+      if (shouldFallback) {
+        console.warn('[OpenRouter API] Failing over to verified fallback model', {
           requested: model,
           fallback: fallbackModel,
           status: response.status,
         });
-        response = await callUpstream(fallbackModel);
+        executedModel = fallbackModel;
+        didFallback = true;
+        response = await callWithBoundedRetry(fallbackModel, 1);
       }
     } catch (fetchErr) {
-      clearTimeout(timeout);
-      await refundCredits(authUser?.id, creditCost, 'openrouter_fetch_exception');
+      cleanupConnectionListeners();
+      await refundCredits(
+        authUser?.id,
+        creditCost,
+        controller.signal.aborted ? 'openrouter_client_aborted' : 'openrouter_fetch_exception'
+      );
+      if (controller.signal.aborted) {
+        if (!res.writableEnded) {
+          return res.status(499).json({ error: 'Request cancelled by client.' });
+        }
+        return;
+      }
       throw fetchErr;
     }
 
     if (!response.ok) {
-      clearTimeout(timeout);
+      cleanupConnectionListeners();
       await refundCredits(authUser?.id, creditCost, `openrouter_http_${response.status}`);
       const errorText = await response.text();
-      console.error('[OpenRouter API] Error', { status: response.status, error: errorText });
+      console.error('[OpenRouter API] Error', {
+        requested: model,
+        executed: executedModel,
+        didFallback,
+        status: response.status,
+        error: errorText,
+      });
       applyHeaders(res, noStoreHeaders());
       return res.status(response.status).json({ error: `AI model error: ${response.status}` });
     }
+
+    // Refund credit difference when a fallback downgraded a higher-cost model to a cheaper tier
+    let remainingAfterAdjust = creditCheck.remaining;
+    if (didFallback) {
+      const actualCreditCost = getOpenRouterCreditCost(executedModel);
+      const creditDiff = creditCost - actualCreditCost;
+      if (creditDiff > 0) {
+        const refunded = await refundCredits(authUser?.id, creditDiff, 'openrouter_fallback_tier_adjustment');
+        if (refunded.remaining !== null) {
+          remainingAfterAdjust = refunded.remaining;
+        }
+      }
+    }
+
+    const exposeHeaders =
+      'X-Credits-Remaining, X-Credits-Charged, X-Model-Executed, X-Model-Fallback, X-Provider-Cost-Usd, X-Prompt-Version';
 
     if (stream && response.body) {
       applyHeaders(res, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
-        'Access-Control-Expose-Headers': 'X-Credits-Remaining',
-        ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+        'Access-Control-Expose-Headers': exposeHeaders,
+        'X-Model-Executed': executedModel,
+        'X-Model-Fallback': didFallback ? '1' : '0',
+        'X-Credits-Charged': String(didFallback ? getOpenRouterCreditCost(executedModel) : creditCost),
+        ...(serverTaskSpec ? { 'X-Prompt-Version': serverTaskSpec.version } : {}),
+        ...(remainingAfterAdjust !== null ? { 'X-Credits-Remaining': String(remainingAfterAdjust) } : {}),
       });
       res.status(200);
       const reader = response.body.getReader();
@@ -932,6 +1035,10 @@ export default async function handler(req: any, res: any) {
       try {
         let chunk = await reader.read();
         while (!chunk.done) {
+          if (controller.signal.aborted) {
+            await reader.cancel().catch(() => {});
+            break;
+          }
           if (chunk.value && chunk.value.length > 0) {
             emittedBytes += chunk.value.length;
             res.write(Buffer.from(chunk.value));
@@ -944,20 +1051,56 @@ export default async function handler(req: any, res: any) {
         }
         console.error('[OpenRouter API] Stream read failed', streamErr);
       } finally {
-        clearTimeout(timeout);
+        cleanupConnectionListeners();
         res.end();
       }
       return;
     }
 
-    clearTimeout(timeout);
+    cleanupConnectionListeners();
     const data = await response.json();
+    const metered = calculateTokenMeteredCredits(executedModel, data?.usage);
+    const depositPaid = didFallback ? Math.min(creditCost, getOpenRouterCreditCost(executedModel)) : creditCost;
+    let finalCreditsCharged = depositPaid;
+
+    // Post-call token-metered reconciliation (#11): charge extra delta for large frontier runs
+    if (metered.credits > depositPaid) {
+      const extraDelta = metered.credits - depositPaid;
+      const extraCharge = await checkAndDeductCredits(authUser?.id, extraDelta);
+      if (extraCharge.allowed) {
+        finalCreditsCharged = metered.credits;
+        if (extraCharge.remaining !== null) {
+          remainingAfterAdjust = extraCharge.remaining;
+        }
+      }
+    }
+
+    const enrichedData =
+      data && typeof data === 'object' && !Array.isArray(data)
+        ? {
+            ...data,
+            _kreathief: {
+              requestedModel: model,
+              executedModel,
+              didFallback,
+              providerCostUsd: metered.costUsd,
+              costSource: metered.costSource,
+              creditsCharged: finalCreditsCharged,
+              ...(serverTaskSpec ? { promptVersion: serverTaskSpec.version } : {}),
+            },
+          }
+        : data;
     applyHeaders(res, {
-      'Access-Control-Expose-Headers': 'X-Credits-Remaining',
-      ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+      'Access-Control-Expose-Headers': exposeHeaders,
+      'X-Model-Executed': executedModel,
+      'X-Model-Fallback': didFallback ? '1' : '0',
+      'X-Provider-Cost-Usd': String(metered.costUsd),
+      'X-Credits-Charged': String(finalCreditsCharged),
+      ...(serverTaskSpec ? { 'X-Prompt-Version': serverTaskSpec.version } : {}),
+      ...(remainingAfterAdjust !== null ? { 'X-Credits-Remaining': String(remainingAfterAdjust) } : {}),
       ...noStoreHeaders(),
     });
-    return res.status(200).json(data);
+    return res.status(200).json(enrichedData);
   } catch (error: unknown) {
     console.error('[OpenRouter API] Handler failed', error);
     applyHeaders(res, noStoreHeaders());

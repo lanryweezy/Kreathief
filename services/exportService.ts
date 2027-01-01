@@ -3,6 +3,7 @@
 // same path construction, same effect parameters. Both surfaces derive from
 // the same formulas so visual output is identical.
 import { log } from '../utils/log';
+import { recordLatestGenerationOutcome } from './aiDirector/onlineEvalTelemetry';
 import { DesignNode, GradientFill, Effect, VectorPoint } from '../types/design';
 import { canvas as canvasTokens, content, surface } from '../lib/tokens';
 import { hexToRgba } from '../lib/utils';
@@ -2587,6 +2588,7 @@ export function sanitizeDownloadFilename(filename: string): string {
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
+  recordLatestGenerationOutcome('exported');
   const safeName = sanitizeDownloadFilename(filename);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -3476,14 +3478,18 @@ export async function exportToPrintPDF(
   );
   page.setTrimBox(offsetPt, offsetPt, trimW, trimH);
   const bgHex = extOpts.backgroundColor || '#ffffff';
+  const wantsServerCmyk = Boolean(normalizeServerCmykProfile(extOpts.colorProfile));
+  // Fast JPEG path for opaque RGB PDFs without mirror bleed avoids slow JS zlib PNG re-compression inside pdf-lib
+  const useFastJpegEmbed = !wantsServerCmyk && bleedPt === 0 && bgHex !== 'transparent';
   let rasterBytes: Uint8Array | null = null;
+  let rasterIsJpeg = false;
 
   try {
     const domBlob = await exportDesignToImage(layers, {
       width,
       height,
-      format: 'png',
-      quality: 0.98,
+      format: useFastJpegEmbed ? 'jpeg' : 'png',
+      quality: useFastJpegEmbed ? 0.94 : 0.98,
       background: bgHex !== 'transparent',
       backgroundColor: bgHex,
       textureOverlay: extOpts.textureOverlay,
@@ -3493,6 +3499,9 @@ export async function exportToPrintPDF(
     });
     if (domBlob && domBlob.size > 0) {
       rasterBytes = new Uint8Array(await domBlob.arrayBuffer());
+      // Verify actual JPEG SOI marker (0xFF 0xD8) so environments returning PNG fallback bytes never crash embedJpg
+      const hasJpegSoi = rasterBytes.length >= 2 && rasterBytes[0] === 0xff && rasterBytes[1] === 0xd8;
+      rasterIsJpeg = hasJpegSoi;
     }
   } catch {
     // Fall through to SVG Blob -> Canvas rasterization
@@ -3618,7 +3627,11 @@ export async function exportToPrintPDF(
 
     const embeddedImage = cmykOutcome?.ok
       ? await pdfDoc.embedJpg(cmykOutcome.jpegBytes)
-      : await pdfDoc.embedPng(localSoftProofResult ? localSoftProofResult.pngBytes : rasterBytes);
+      : localSoftProofResult
+        ? await pdfDoc.embedPng(localSoftProofResult.pngBytes)
+        : rasterIsJpeg
+          ? await pdfDoc.embedJpg(rasterBytes)
+          : await pdfDoc.embedPng(rasterBytes);
     const drawW = Math.round((trimW + bleedPt * 2) * 100) / 100;
     const drawH = Math.round((trimH + bleedPt * 2) * 100) / 100;
     const drawX = offsetPt - bleedPt;

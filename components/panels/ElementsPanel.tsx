@@ -72,7 +72,13 @@ import { AssetThumbnail } from '../AssetThumbnail';
 import { useStore } from '../../store/useStore';
 import { generateLayerId } from '../../utils/layers/layerUtils';
 import { log } from '../../utils/log';
-import { fuzzyMatch } from '../../utils/search';
+import {
+  buildCatalogVocabulary,
+  buildElementSearchPlan,
+  scoreElementCandidate,
+  smartElementMatches,
+  type ElementSearchPlan,
+} from '../../utils/elementSearchEngine';
 import { getRecentShapes, saveRecentShape } from './elements/elementsHelpers';
 
 type ShapeCategory =
@@ -176,12 +182,14 @@ export const ElementsPanel = () => {
   const [trendingLogos, setTrendingLogos] = useState<RemoteAsset[]>([]);
 
   const [searchResults, setSearchResults] = useState<RemoteAsset[]>([]);
+  const [activeSearchPlan, setActiveSearchPlan] = useState<ElementSearchPlan | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [, setRecentNames] = useState<string[]>(getRecentShapes);
 
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const searchRequestIdRef = useRef<number>(0);
+  const catalogVocabRef = useRef<{ count: number; vocab: Set<string> } | null>(null);
 
   // Load initial trending items and lazy-load NB3 3D catalog JSON out of initial bundle
   useEffect(() => {
@@ -454,269 +462,335 @@ export const ElementsPanel = () => {
     [canvasSize.width, canvasSize.height]
   );
 
-  const executeSearch = useCallback(async (query: string, filterCategory: FilterCategory) => {
-    const requestId = ++searchRequestIdRef.current;
+  const executeSearch = useCallback(
+    async (query: string, filterCategory: FilterCategory) => {
+      const requestId = ++searchRequestIdRef.current;
 
-    if (!query.trim() && filterCategory === 'all') {
-      setSearchResults([]);
-      setHasSearched(false);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-    setHasSearched(true);
-
-    const q = query.trim() || 'trending';
-    const results: RemoteAsset[] = [];
-
-    // Instant local studio pack & Fluent 3D search matches
-    if (query.trim() && (filterCategory === 'all' || filterCategory === '3d' || filterCategory === 'fluent-3d')) {
-      for (const item of searchFluent3D(q)) {
-        results.push({
-          id: item.id,
-          name: item.name,
-          thumbnailUrl: item.url,
-          url: item.url,
-          source: 'fluent-3d',
-          assetType: '3d',
-          width: 280,
-          height: 280,
-        });
-      }
-    }
-
-    const seenResultIds = new Set<string>();
-    if (
-      query.trim() &&
-      (filterCategory === 'all' ||
-        filterCategory === '3d' ||
-        filterCategory === 'christmas' ||
-        filterCategory === 'danfo' ||
-        filterCategory === 'illustrations' ||
-        filterCategory === 'stickers' ||
-        filterCategory === 'packs')
-    ) {
-      let packMatches = 0;
-      const MAX_PACK_SEARCH_RESULTS = 60;
-      const loadedNb3 = getCachedNb3Catalog()?.packs || (await loadNb3Catalog()).packs;
-      for (const pack of [...CORE_VECTOR_GRAPHIC_PACKS, ...loadedNb3]) {
-        if (packMatches >= MAX_PACK_SEARCH_RESULTS) {
-          break;
-        }
-        const packMatchesTitle = fuzzyMatch(q, pack.title);
-        for (const item of pack.items) {
-          if (packMatches >= MAX_PACK_SEARCH_RESULTS) {
-            break;
-          }
-          if (packMatchesTitle || fuzzyMatch(q, item.name) || item.keywords.some((k) => fuzzyMatch(q, k))) {
-            seenResultIds.add(item.id);
-            results.push({
-              id: `pack-${item.id}`,
-              name: item.name,
-              thumbnailUrl: item.thumbSrc || item.src || '',
-              url: item.src,
-              source: pack.title,
-              svgData: item.svgData,
-              assetType: item.src ? '3d' : 'svg',
-            });
-            packMatches++;
-          }
-        }
-      }
-    }
-
-    // Stream instant local 3D & vector results to the UI immediately (0ms perceived latency)
-    if (results.length > 0) {
-      setSearchResults([...results]);
-    }
-
-    try {
-      const promises: Promise<any>[] = [];
-
-      // Always search the full Supabase / R2 studio_assets catalog on the server so every tagged
-      // cloud asset is discoverable regardless of browse pagination limits.
-      if (
-        query.trim() &&
-        (filterCategory === 'all' ||
-          filterCategory === '3d' ||
-          filterCategory === 'packs' ||
-          filterCategory === 'illustrations' ||
-          filterCategory === 'stickers' ||
-          filterCategory === 'danfo' ||
-          filterCategory === 'christmas')
-      ) {
-        promises.push(
-          searchCloudStudioAssets(q, 120).then((hits) =>
-            hits
-              .filter((hit) => !seenResultIds.has(hit.id))
-              .map((hit) => ({
-                id: `cloud-${hit.id}`,
-                name: hit.name,
-                thumbnailUrl: hit.thumbSrc || hit.src,
-                url: hit.src,
-                source: hit.packTitle || 'Studio 3D',
-                assetType: '3d' as const,
-                width: 320,
-                height: 320,
-              }))
-          )
-        );
-      }
-
-      if (filterCategory === 'all' || filterCategory === '3d') {
-        promises.push(
-          iconScoutService.search(q, '3d').then((res) =>
-            res.map((item) => ({
-              id: `is3d-${item.uuid}`,
-              name: item.name,
-              thumbnailUrl: item.previewUrl,
-              source: 'iconscout',
-              assetType: '3d' as const,
-            }))
-          )
-        );
-      }
-
-      if (filterCategory === 'all' || filterCategory === 'stickers') {
-        promises.push(
-          stickerService.searchStickers(q).then((res) =>
-            res.map((st) => ({
-              id: st.id,
-              name: st.name,
-              thumbnailUrl: st.thumbnail,
-              source: st.source,
-              assetType: 'gif' as const,
-              width: st.width,
-              height: st.height,
-              url: st.url,
-            }))
-          ),
-          iconScoutService.search(q, 'lottie').then((res) =>
-            res.map((item) => ({
-              id: `islot-${item.uuid}`,
-              name: item.name,
-              thumbnailUrl: item.previewUrl,
-              source: 'iconscout',
-              assetType: 'lottie' as const,
-            }))
-          )
-        );
-      }
-
-      if (filterCategory === 'all' || filterCategory === 'illustrations') {
-        promises.push(
-          freepikService.searchIcons(q, 15).then((res) =>
-            (res?.items || []).map((ic: any) => ({
-              id: `fp-${ic.id}`,
-              name: ic.name || 'Illustration',
-              thumbnailUrl: ic.thumbnailUrl || ic.image,
-              source: 'freepik',
-              assetType: 'svg' as const,
-            }))
-          ),
-          iconScoutService.search(q, 'illustration').then((res) =>
-            res.map((item) => ({
-              id: `isill-${item.uuid}`,
-              name: item.name,
-              thumbnailUrl: item.previewUrl,
-              source: 'iconscout',
-              assetType: 'svg' as const,
-            }))
-          )
-        );
-      }
-
-      if (filterCategory === 'all' || filterCategory === 'icons') {
-        promises.push(
-          iconifyService.searchIcons(q, 15).then((res) =>
-            res.map((ic) => ({
-              id: ic.id,
-              name: ic.name,
-              thumbnailUrl: '',
-              source: 'iconify',
-              svgData: ic.svgData,
-              assetType: 'icon' as const,
-            }))
-          ),
-          materialIconService.searchIcons(q, 10).then((res) =>
-            res.map((ic) => ({
-              id: `mi-${ic.name}`,
-              name: ic.name,
-              thumbnailUrl: ic.svgUrl,
-              source: 'material',
-              assetType: 'icon' as const,
-            }))
-          ),
-          lucideIconService.searchIcons(q, 10).then((res) =>
-            res.map((ic) => ({
-              id: `luc-${ic.name}`,
-              name: ic.name,
-              thumbnailUrl: '',
-              source: 'lucide',
-              svgData: ic.svg,
-              assetType: 'icon' as const,
-            }))
-          )
-        );
-      }
-
-      if (filterCategory === 'all' || filterCategory === 'logos') {
-        promises.push(
-          searchBrandLogos(q).then((brands) =>
-            brands.map((b) => ({
-              id: `logo-${b.domain}`,
-              name: `${b.name} Logo`,
-              thumbnailUrl: b.logoUrl,
-              url: b.logoUrl,
-              source: 'logo.dev',
-              assetType: 'logo' as const,
-              width: 200,
-              height: 200,
-            }))
-          )
-        );
-      }
-
-      const settled = await Promise.allSettled(promises);
-      if (requestId !== searchRequestIdRef.current) {
+      if (!query.trim() && filterCategory === 'all') {
+        setSearchResults([]);
+        setActiveSearchPlan(null);
+        setHasSearched(false);
+        setIsSearching(false);
         return;
       }
 
-      settled.forEach((res) => {
-        if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-          results.push(...res.value);
-        }
-      });
+      setIsSearching(true);
+      setHasSearched(true);
 
-      // AI Fallback for empty results
-      if (results.length === 0 && q !== 'trending') {
-        const aiAsset = await AssetCacheService.generateMissingAsset(
-          q,
-          filterCategory === '3d' ? '3d' : 'illustration'
-        );
+      const rawTrimmed = query.trim();
+      const results: RemoteAsset[] = [];
+      const seenResultIds = new Set<string>();
+
+      const shouldSearchPacks =
+        Boolean(rawTrimmed) &&
+        (filterCategory === 'all' ||
+          filterCategory === '3d' ||
+          filterCategory === 'christmas' ||
+          filterCategory === 'danfo' ||
+          filterCategory === 'illustrations' ||
+          filterCategory === 'stickers' ||
+          filterCategory === 'packs');
+
+      const loadedNb3 = shouldSearchPacks ? getCachedNb3Catalog()?.packs || (await loadNb3Catalog()).packs : [];
+      const loadedHoliday = shouldSearchPacks ? getCachedHolidayVectorPacks() || [] : [];
+      const searchablePacks = shouldSearchPacks
+        ? [...loadedNb3, ...cloudPacks, ...CORE_VECTOR_GRAPHIC_PACKS, ...loadedHoliday]
+        : [...CORE_VECTOR_GRAPHIC_PACKS, ...nb3Packs];
+
+      let vocab: Set<string>;
+      if (catalogVocabRef.current && catalogVocabRef.current.count === searchablePacks.length) {
+        vocab = catalogVocabRef.current.vocab;
+      } else {
+        vocab = buildCatalogVocabulary(searchablePacks);
+        catalogVocabRef.current = { count: searchablePacks.length, vocab };
+      }
+
+      const plan = rawTrimmed ? buildElementSearchPlan(rawTrimmed, vocab) : null;
+      if (requestId === searchRequestIdRef.current) {
+        setActiveSearchPlan(plan);
+      }
+
+      // Use spell-corrected query for all local & remote lookups so typos like "elefant" or "chare" work everywhere
+      const q = plan?.correctedQuery || rawTrimmed || 'trending';
+
+      // 1. Relevance-ranked search across all local Studio NB3, Cloud, Vector & Holiday packs (typo + semantic relations)
+      if (shouldSearchPacks && plan) {
+        const scoredMatches: Array<{ score: number; asset: RemoteAsset }> = [];
+        for (const pack of searchablePacks) {
+          for (const item of pack.items) {
+            if (seenResultIds.has(item.id)) {
+              continue;
+            }
+            const score = scoreElementCandidate(
+              {
+                name: item.name,
+                keywords: item.keywords || [],
+                packTitle: pack.title,
+                packSubtitle: pack.subtitle,
+              },
+              plan
+            );
+            if (score > 0) {
+              seenResultIds.add(item.id);
+              // Slight boost for studio NB3 WebP cutouts over generic vector clip items on ties
+              const qualityBoost = item.src ? 6 : 0;
+              scoredMatches.push({
+                score: score + qualityBoost,
+                asset: {
+                  id: `pack-${item.id}`,
+                  name: item.name,
+                  thumbnailUrl: item.thumbSrc || item.src || '',
+                  url: item.src,
+                  source: pack.title,
+                  svgData: item.svgData,
+                  assetType: item.src ? '3d' : 'svg',
+                },
+              });
+            }
+          }
+        }
+
+        // Also score Danfo assets & NB3 Studio 3D Props
+        for (const prop of [...nb3StudioProps, ...STUDIO_3D_PROPS]) {
+          if (seenResultIds.has(prop.id)) {
+            continue;
+          }
+          const score = scoreElementCandidate(
+            { name: prop.name, keywords: prop.keywords || [], packTitle: 'Studio 3D Props' },
+            plan
+          );
+          if (score > 0) {
+            seenResultIds.add(prop.id);
+            scoredMatches.push({
+              score: score + 4,
+              asset: {
+                id: `prop-${prop.id}`,
+                name: prop.name,
+                thumbnailUrl: prop.src || '',
+                url: prop.src,
+                source: 'Studio 3D Props',
+                assetType: '3d',
+              },
+            });
+          }
+        }
+
+        scoredMatches.sort((a, b) => b.score - a.score);
+        const MAX_PACK_SEARCH_RESULTS = 80;
+        for (const match of scoredMatches.slice(0, MAX_PACK_SEARCH_RESULTS)) {
+          results.push(match.asset);
+        }
+      }
+
+      // 2. Fluent 3D search matches (after Kreathief studio cutouts, using spell-corrected + relation-aware query)
+      if (rawTrimmed && (filterCategory === 'all' || filterCategory === '3d' || filterCategory === 'fluent-3d')) {
+        for (const item of searchFluent3D(q)) {
+          results.push({
+            id: item.id,
+            name: item.name,
+            thumbnailUrl: item.url,
+            url: item.url,
+            source: 'fluent-3d',
+            assetType: '3d',
+            width: 280,
+            height: 280,
+          });
+        }
+      }
+
+      // Stream instant local 3D & vector results to the UI immediately (0ms perceived latency)
+      if (results.length > 0) {
+        setSearchResults([...results]);
+      }
+
+      try {
+        const promises: Promise<any>[] = [];
+
+        // Always search the full Supabase / R2 studio_assets catalog on the server so every tagged
+        // cloud asset is discoverable regardless of browse pagination limits.
+        if (
+          query.trim() &&
+          (filterCategory === 'all' ||
+            filterCategory === '3d' ||
+            filterCategory === 'packs' ||
+            filterCategory === 'illustrations' ||
+            filterCategory === 'stickers' ||
+            filterCategory === 'danfo' ||
+            filterCategory === 'christmas')
+        ) {
+          promises.push(
+            searchCloudStudioAssets(q, 120).then((hits) =>
+              hits
+                .filter((hit) => !seenResultIds.has(hit.id))
+                .map((hit) => ({
+                  id: `cloud-${hit.id}`,
+                  name: hit.name,
+                  thumbnailUrl: hit.thumbSrc || hit.src,
+                  url: hit.src,
+                  source: hit.packTitle || 'Studio 3D',
+                  assetType: '3d' as const,
+                  width: 320,
+                  height: 320,
+                }))
+            )
+          );
+        }
+
+        if (filterCategory === 'all' || filterCategory === '3d') {
+          promises.push(
+            iconScoutService.search(q, '3d').then((res) =>
+              res.map((item) => ({
+                id: `is3d-${item.uuid}`,
+                name: item.name,
+                thumbnailUrl: item.previewUrl,
+                source: 'iconscout',
+                assetType: '3d' as const,
+              }))
+            )
+          );
+        }
+
+        if (filterCategory === 'all' || filterCategory === 'stickers') {
+          promises.push(
+            stickerService.searchStickers(q).then((res) =>
+              res.map((st) => ({
+                id: st.id,
+                name: st.name,
+                thumbnailUrl: st.thumbnail,
+                source: st.source,
+                assetType: 'gif' as const,
+                width: st.width,
+                height: st.height,
+                url: st.url,
+              }))
+            ),
+            iconScoutService.search(q, 'lottie').then((res) =>
+              res.map((item) => ({
+                id: `islot-${item.uuid}`,
+                name: item.name,
+                thumbnailUrl: item.previewUrl,
+                source: 'iconscout',
+                assetType: 'lottie' as const,
+              }))
+            )
+          );
+        }
+
+        if (filterCategory === 'all' || filterCategory === 'illustrations') {
+          promises.push(
+            freepikService.searchIcons(q, 15).then((res) =>
+              (res?.items || []).map((ic: any) => ({
+                id: `fp-${ic.id}`,
+                name: ic.name || 'Illustration',
+                thumbnailUrl: ic.thumbnailUrl || ic.image,
+                source: 'freepik',
+                assetType: 'svg' as const,
+              }))
+            ),
+            iconScoutService.search(q, 'illustration').then((res) =>
+              res.map((item) => ({
+                id: `isill-${item.uuid}`,
+                name: item.name,
+                thumbnailUrl: item.previewUrl,
+                source: 'iconscout',
+                assetType: 'svg' as const,
+              }))
+            )
+          );
+        }
+
+        if (filterCategory === 'all' || filterCategory === 'icons') {
+          promises.push(
+            iconifyService.searchIcons(q, 15).then((res) =>
+              res.map((ic) => ({
+                id: ic.id,
+                name: ic.name,
+                thumbnailUrl: '',
+                source: 'iconify',
+                svgData: ic.svgData,
+                assetType: 'icon' as const,
+              }))
+            ),
+            materialIconService.searchIcons(q, 10).then((res) =>
+              res.map((ic) => ({
+                id: `mi-${ic.name}`,
+                name: ic.name,
+                thumbnailUrl: ic.svgUrl,
+                source: 'material',
+                assetType: 'icon' as const,
+              }))
+            ),
+            lucideIconService.searchIcons(q, 10).then((res) =>
+              res.map((ic) => ({
+                id: `luc-${ic.name}`,
+                name: ic.name,
+                thumbnailUrl: '',
+                source: 'lucide',
+                svgData: ic.svg,
+                assetType: 'icon' as const,
+              }))
+            )
+          );
+        }
+
+        if (filterCategory === 'all' || filterCategory === 'logos') {
+          promises.push(
+            searchBrandLogos(q).then((brands) =>
+              brands.map((b) => ({
+                id: `logo-${b.domain}`,
+                name: `${b.name} Logo`,
+                thumbnailUrl: b.logoUrl,
+                url: b.logoUrl,
+                source: 'logo.dev',
+                assetType: 'logo' as const,
+                width: 200,
+                height: 200,
+              }))
+            )
+          );
+        }
+
+        const settled = await Promise.allSettled(promises);
         if (requestId !== searchRequestIdRef.current) {
           return;
         }
-        if (aiAsset) {
-          results.push(aiAsset);
+
+        settled.forEach((res) => {
+          if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+            results.push(...res.value);
+          }
+        });
+
+        // AI Fallback for empty results
+        if (results.length === 0 && q !== 'trending') {
+          const aiAsset = await AssetCacheService.generateMissingAsset(
+            q,
+            filterCategory === '3d' ? '3d' : 'illustration'
+          );
+          if (requestId !== searchRequestIdRef.current) {
+            return;
+          }
+          if (aiAsset) {
+            results.push(aiAsset);
+          }
+        }
+
+        if (requestId !== searchRequestIdRef.current) {
+          return;
+        }
+        setSearchResults(results);
+      } catch (e) {
+        if (requestId === searchRequestIdRef.current) {
+          log.error('[ElementsPanel] Search error', e);
+        }
+      } finally {
+        if (requestId === searchRequestIdRef.current) {
+          setIsSearching(false);
         }
       }
-
-      if (requestId !== searchRequestIdRef.current) {
-        return;
-      }
-      setSearchResults(results);
-    } catch (e) {
-      if (requestId === searchRequestIdRef.current) {
-        log.error('[ElementsPanel] Search error', e);
-      }
-    } finally {
-      if (requestId === searchRequestIdRef.current) {
-        setIsSearching(false);
-      }
-    }
-  }, []);
+    },
+    [cloudPacks, nb3Packs, nb3StudioProps]
+  );
 
   const handleQueryChange = (val: string) => {
     setSearchQuery(val);
@@ -967,14 +1041,20 @@ export const ElementsPanel = () => {
     return { basic, frames, blobs };
   }, [shapePresets]);
 
+  const liveSearchPlan = useMemo(
+    () => (searchQuery.trim() ? buildElementSearchPlan(searchQuery) : null),
+    [searchQuery]
+  );
+
   const filteredFrames = useMemo(() => {
     return FRAME_LIBRARY.filter((f) => {
       const matchesSub = selectedFrameSubcat === 'all' || f.subcategory === selectedFrameSubcat;
       const matchesSearch =
-        !searchQuery.trim() || fuzzyMatch(searchQuery, f.name) || f.keywords.some((k) => fuzzyMatch(searchQuery, k));
+        !liveSearchPlan ||
+        smartElementMatches({ name: f.name, keywords: f.keywords, packTitle: 'Frames' }, liveSearchPlan);
       return matchesSub && matchesSearch;
     });
-  }, [selectedFrameSubcat, searchQuery]);
+  }, [selectedFrameSubcat, liveSearchPlan]);
 
   const framesBySubcategory = useMemo(() => {
     return {
@@ -989,12 +1069,11 @@ export const ElementsPanel = () => {
     return shapePresets.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
       const matchesSearch =
-        !searchQuery.trim() ||
-        item.keywords.some((k) => fuzzyMatch(searchQuery, k)) ||
-        fuzzyMatch(searchQuery, item.name);
+        !liveSearchPlan ||
+        smartElementMatches({ name: item.name, keywords: item.keywords, packTitle: item.category }, liveSearchPlan);
       return matchesCategory && matchesSearch;
     });
-  }, [shapePresets, selectedCategory, searchQuery]);
+  }, [shapePresets, selectedCategory, liveSearchPlan]);
 
   const mergedChristmasCollection = useMemo(
     () => [...nb3ChristmasAssets, ...ALL_CHRISTMAS_COLLECTION],
@@ -1228,6 +1307,137 @@ export const ElementsPanel = () => {
                 </button>
               )}
             </div>
+
+            {/* Smart Spelling Correction & Related Concept Chips */}
+            {searchQuery.trim().length > 0 &&
+              activeSearchPlan &&
+              (activeSearchPlan.wasCorrected || activeSearchPlan.relatedChips.length > 0) && (
+                <div className="flex flex-col gap-1.5" data-testid="elements-smart-search-hints">
+                  {activeSearchPlan.wasCorrected && (
+                    <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
+                      <span>Showing matches for</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery(activeSearchPlan.correctedQuery);
+                          executeSearch(activeSearchPlan.correctedQuery, activeFilter);
+                        }}
+                        className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent/35 text-accent font-bold hover:bg-accent/25 transition-colors cursor-pointer"
+                      >
+                        {activeSearchPlan.correctedQuery}
+                      </button>
+                    </div>
+                  )}
+                  {activeSearchPlan.relatedChips.length > 0 && (
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <span className="text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500 mr-0.5">
+                        Related:
+                      </span>
+                      {activeSearchPlan.relatedChips.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery(chip);
+                            executeSearch(chip, activeFilter);
+                          }}
+                          className="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[10px] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+            {/* Contextual Studio Jump Cards for universal search (QA-BUG-013) */}
+            {searchQuery.trim().length > 0 &&
+              activeFilter === 'all' &&
+              (() => {
+                const q = `${searchQuery.trim()} ${activeSearchPlan?.correctedQuery || ''}`.toLowerCase();
+                const matchesCharts = /\b(chart|charts|graph|graphs|bar|pie|donut|line|data|metric|kpi|stats)\b/i.test(
+                  q
+                );
+                const matchesQr = /\b(qr|qrcode|qr code|barcode|scan|link)\b/i.test(q);
+                const matchesBadges = /\b(badge|badges|promo|sale|ribbon|seal|tag)\b/i.test(q);
+                if (!matchesCharts && !matchesQr && !matchesBadges) {
+                  return null;
+                }
+                return (
+                  <div className="flex flex-col gap-1.5" data-testid="elements-search-studio-jumps">
+                    {matchesCharts && (
+                      <button
+                        type="button"
+                        data-testid="elements-search-jump-charts"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setHasSearched(false);
+                          handleFilterClick('charts');
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Icons.Layout className="w-4 h-4 text-accent shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-bold text-white truncate">Charts Studio</div>
+                            <div className="text-[9.5px] text-gray-400 truncate">
+                              Build editable bar, line, donut &amp; KPI vector charts
+                            </div>
+                          </div>
+                        </div>
+                        <Icons.ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                      </button>
+                    )}
+                    {matchesQr && (
+                      <button
+                        type="button"
+                        data-testid="elements-search-jump-qr"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setHasSearched(false);
+                          handleFilterClick('qr-codes');
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Icons.Grid className="w-4 h-4 text-accent shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-bold text-white truncate">QR Code Studio</div>
+                            <div className="text-[9.5px] text-gray-400 truncate">
+                              Generate brand-colored scannable vector QR codes
+                            </div>
+                          </div>
+                        </div>
+                        <Icons.ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                      </button>
+                    )}
+                    {matchesBadges && (
+                      <button
+                        type="button"
+                        data-testid="elements-search-jump-badges"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setHasSearched(false);
+                          handleFilterClick('promo-badges');
+                        }}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/15 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Icons.Zap className="w-4 h-4 text-accent shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-bold text-white truncate">Promo Badges Studio</div>
+                            <div className="text-[9.5px] text-gray-400 truncate">
+                              Create price tags, seals &amp; vector campaign badges
+                            </div>
+                          </div>
+                        </div>
+                        <Icons.ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
             {/* Shape Sub-category Pills if Shapes is active */}
             {activeFilter === 'shapes' && (

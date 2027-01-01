@@ -123,6 +123,8 @@ export const Footer: React.FC = () => {
     { label: 'Design Styles (68)', href: '/design-styles' },
     { label: 'Canvas & Print Sizes', href: '/sizes' },
     { label: 'Kreathief vs Canva', href: '/compare/kreathief-vs-canva' },
+    { label: 'CorelDRAW Alternative (Online & Mac)', href: '/tools/coreldraw-alternative' },
+    { label: 'For Print Shops & Branding Houses', href: '/for/print-shops' },
     { label: 'Design Arena (Blind Elo)', href: '/arena' },
     { label: 'Kreathief MCP (Claude & ChatGPT)', href: '/mcp' },
     { label: 'Opus 5.6 vs GPT-6.3 Benchmarks', href: '/benchmarks' },
@@ -280,10 +282,17 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Metadata & Copyright */}
+        {/* Bottom Metadata, Live MCP Endpoint & Copyright */}
         <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-400">
           <div>© {new Date().getFullYear()} Street Heart Technologies (Kreathief). All rights reserved.</div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            <Link
+              to="/mcp"
+              data-testid="footer-mcp-endpoint"
+              className="font-mono text-[11px] text-zinc-300 hover:text-white px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/10 transition-colors"
+            >
+              Kreathief MCP: https://www.kreathief.com/api/mcp
+            </Link>
             <Link to="/privacy" className="hover:text-white transition-colors">
               Privacy
             </Link>

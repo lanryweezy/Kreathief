@@ -18,6 +18,7 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
   const [showLogic, setShowLogic] = React.useState(false);
   const [pixelScore, setPixelScore] = React.useState<number | null>(null);
   const conceptArtboardMap = useStore((s) => s.conceptArtboardMap);
+  const agentStatus = useStore((s) => s.agentStatus);
   const isStagedOnCanvas = Boolean(conceptArtboardMap?.[variant.id]);
 
   const rawPreviewLayers =
@@ -58,7 +59,12 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
       }),
     [variant.id, variant.themeIdea, previewW, previewH, previewBg, previewLayers]
   );
-  const displayScore = pixelScore ?? variant.performanceScore ?? quickLint.score;
+  const isFallbackDraft =
+    agentStatus === 'error' ||
+    Boolean((variant as any).isFallback) ||
+    /fallback|offline|placeholder/i.test(`${variant.id || ''} ${variant.performanceReasoning || ''}`);
+  const displayScore = isFallbackDraft ? quickLint.score : (pixelScore ?? variant.performanceScore ?? quickLint.score);
+  const badgeLabel = isFallbackDraft ? `Fallback · Auto ${displayScore}%` : `Auto Check ${displayScore}%`;
 
   return (
     <div className="flex flex-col bg-[#101013] border border-white/10 rounded-2xl overflow-hidden shadow-2xl transition-all hover:border-white/30 group">
@@ -106,15 +112,20 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
           </Button>
         </div>
 
-        <div className="absolute top-3 right-3 px-3 py-1 bg-black/80 backdrop-blur-md rounded-full border border-white/10 flex items-center gap-2">
+        <div
+          data-testid="variant-qa-badge"
+          className="absolute top-3 right-3 px-3 py-1 bg-black/80 backdrop-blur-md rounded-full border border-white/10 flex items-center gap-2"
+        >
           <div
             className={`w-2 h-2 rounded-full ${
-              displayScore >= 80
-                ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
-                : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]'
+              isFallbackDraft
+                ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]'
+                : displayScore >= 80
+                  ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                  : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]'
             }`}
           />
-          <span className="text-[10px] font-black text-white">{displayScore}% QA</span>
+          <span className="text-[10px] font-black text-white">{badgeLabel}</span>
         </div>
       </div>
 

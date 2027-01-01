@@ -200,6 +200,28 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
   const [showStylePicker, setShowStylePicker] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
+  const [divergentVarietyEnabled, setDivergentVarietyEnabled] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage?.getItem('kreathief_divergent_variety') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleDivergentVariety = () => {
+    setDivergentVarietyEnabled((prev) => {
+      const next = !prev;
+      try {
+        if (next) {
+          window.localStorage?.setItem('kreathief_divergent_variety', '1');
+        } else {
+          window.localStorage?.removeItem('kreathief_divergent_variety');
+        }
+      } catch {
+        // ignore storage access errors
+      }
+      return next;
+    });
+  };
   const [mentionIndex, setMentionIndex] = useState(0);
   const [slashIndex, setSlashIndex] = useState(0);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
@@ -763,6 +785,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               >
                 <span>Plan first</span>
                 <span className="font-mono text-[10px] text-zinc-400">{agentPlanModeEnabled ? 'ON' : 'OFF'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="agent-divergent-variety-toggle"
+                onClick={() => {
+                  toggleDivergentVariety();
+                  setShowAdvancedMenu(false);
+                }}
+                aria-pressed={divergentVarietyEnabled}
+                title="Generate 8 visual metaphors and select 3 divergent directions with rotated industry examples"
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[11px] font-medium text-zinc-200 hover:bg-white/10 transition-colors"
+              >
+                <span>Divergent Ideas</span>
+                <span
+                  className={`font-mono text-[10px] ${divergentVarietyEnabled ? 'text-emerald-400' : 'text-zinc-400'}`}
+                >
+                  {divergentVarietyEnabled ? '8->3' : 'OFF'}
+                </span>
               </button>
               <button
                 type="button"

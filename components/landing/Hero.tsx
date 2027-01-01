@@ -94,15 +94,20 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
       <div className="max-w-[1400px] mx-auto px-6 mt-6 md:mt-10 relative z-10 w-full flex flex-col items-center">
         {/* Main Headline & Visible Value Proposition */}
         <div className="text-center w-full max-w-5xl mb-8 relative flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/15 bg-black/60 backdrop-blur-md text-[11px] font-mono uppercase tracking-[0.2em] text-zinc-200 mb-6">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            <span>Kreathief // Editable AI Creative Production Engine</span>
+          </div>
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[80px] font-black tracking-tighter leading-[0.95] text-white select-none text-balance">
-            Design at the <br className="hidden md:block" />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-neutral-200 drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
-              speed of thought.
+            One product photo. <br className="hidden md:block" />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-neutral-300 drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
+              A full, editable campaign.
             </span>
           </h1>
           <p className="mt-5 text-base sm:text-lg md:text-xl text-zinc-200 max-w-2xl leading-relaxed font-medium drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
-            Editable AI layouts, precision vector tools, 3D mockups, online PSD editing, and 300 DPI CMYK print PDFs in
-            one browser studio. Free to start with full commercial rights.
+            Describe what you are selling or upload a single product shot. Generate original directions, 12 Meta &amp;
+            IG ad angles, 450GSM apparel mockups, and 300 DPI CMYK print files — with every headline, price, and layer
+            100% editable.
           </p>
         </div>
 
@@ -111,24 +116,68 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.3 }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-8 z-20"
+          className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-6 z-20"
         >
           <MagneticButton strength={25}>
             <button
               onClick={onGetStarted}
               className="px-9 py-4 min-h-[48px] border border-white/20 bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black hover:bg-neutral-100 rounded-full font-black text-sm tracking-wide uppercase transition-all transform active:scale-95 flex items-center justify-center gap-3 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_20px_rgba(255,255,255,0.15)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_8px_30px_rgba(255,255,255,0.3)] group"
             >
-              <span>Launch Studio</span>
+              <span>Start Free in Studio</span>
               <Icons.ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-300" />
             </button>
           </MagneticButton>
           <Link
-            to="/tools"
-            className="px-7 py-4 min-h-[48px] rounded-full border border-white/20 bg-black/50 backdrop-blur-md text-zinc-100 hover:text-white hover:bg-white/10 hover:border-white/35 font-bold text-sm tracking-wide transition-all flex items-center justify-center"
+            to="/editor?tool=ad-batch"
+            className="px-7 py-4 min-h-[48px] rounded-full border border-white/20 bg-black/60 backdrop-blur-md text-zinc-100 hover:text-white hover:bg-white/10 hover:border-white/35 font-bold text-sm tracking-wide transition-all flex items-center justify-center"
           >
-            Explore All Tools
+            12-Angle Ad Studio
           </Link>
+          <a
+            href="https://wa.me/2348137502933?text=Hi%20Sulaiman%2C%20I%27d%20like%20a%2010-minute%20live%20Kreathief%20demo%20using%20one%20of%20our%20product%20photos."
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-6 py-4 min-h-[48px] rounded-full border border-amber-400/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 hover:text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center"
+          >
+            Book 10-Min Live Demo
+          </a>
         </motion.div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-5 z-20">
+          <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500 mr-1">
+            Try instant preset:
+          </span>
+          <Link
+            to="/editor?tool=ad-batch"
+            className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors"
+          >
+            Skincare 12-Ad Pack
+          </Link>
+          <Link
+            to="/editor?tool=mockup"
+            className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors"
+          >
+            450GSM Hoodie Drop
+          </Link>
+          <Link
+            to="/tools/coreldraw-alternative"
+            className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors"
+          >
+            Print Flyer (300 DPI CMYK)
+          </Link>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-400 mb-6 z-20">
+          <span>Originality: Divergent Directions</span>
+          <span>Control: 100% Editable Layers</span>
+          <span>Production: PSD · SVG · 300 DPI CMYK · MP4</span>
+          <Link
+            to="/mcp"
+            className="text-amber-300 hover:text-amber-200 underline underline-offset-4 transition-colors"
+          >
+            Connect ChatGPT / Claude via MCP
+          </Link>
+        </div>
 
         {/* 3D PRODUCT CANVAS PREVIEW */}
         <div

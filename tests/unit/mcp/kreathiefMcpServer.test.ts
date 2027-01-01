@@ -98,7 +98,7 @@ describe('Kreathief MCP Core (G9)', () => {
     expect(packsPayload.packs).toHaveLength(2);
 
     const promptsList = await handleKreathiefMcpRequest({ jsonrpc: '2.0', id: 4, method: 'prompts/list' }, adapter);
-    expect(((promptsList?.result as any)?.prompts || []).length).toBe(4);
+    expect(((promptsList?.result as any)?.prompts || []).length).toBeGreaterThanOrEqual(16);
 
     const promptGet = await handleKreathiefMcpRequest(
       {

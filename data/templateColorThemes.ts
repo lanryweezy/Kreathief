@@ -27,6 +27,18 @@ export const TEMPLATE_COLOR_THEMES: TemplateColorTheme[] = [
   { id: 'cobalt-press', name: 'Cobalt Press', vibe: 'editorial', colors: ['#f8fafc', '#e2e8f0', '#1d4ed8', '#0f172a'] },
 
   // Luxury
+  {
+    id: 'ny27-artdeco-obsidian-gold',
+    name: '2027 Art Deco',
+    vibe: 'luxury',
+    colors: ['#08080A', '#181512', '#D4AF37', '#FEF08A'],
+  },
+  {
+    id: 'ny27-crossover-royal',
+    name: '2027 Crossover',
+    vibe: 'luxury',
+    colors: ['#0B1124', '#172554', '#F59E0B', '#FFFBEB'],
+  },
   { id: 'luxury-gold', name: 'Luxury', vibe: 'luxury', colors: ['#0c0a09', '#1c1917', '#d4af37', '#fafaf9'] },
   { id: 'espresso-silk', name: 'Espresso', vibe: 'luxury', colors: ['#1a120b', '#3c2a21', '#d5cea3', '#faf6f0'] },
   { id: 'emerald-velvet', name: 'Emerald', vibe: 'luxury', colors: ['#042f2e', '#115e59', '#fbbf24', '#f0fdfa'] },
@@ -35,6 +47,12 @@ export const TEMPLATE_COLOR_THEMES: TemplateColorTheme[] = [
   { id: 'amethyst', name: 'Amethyst', vibe: 'luxury', colors: ['#1a1a2e', '#2e1065', '#7c3aed', '#f5f3ff'] },
 
   // Vibrant & Kinetic
+  {
+    id: 'ny27-pop-yellow-cobalt',
+    name: '2027 Pop Lab',
+    vibe: 'vibrant',
+    colors: ['#1D4ED8', '#09090B', '#FACC15', '#FFFFFF'],
+  },
   { id: 'neon-cyber', name: 'Neon', vibe: 'vibrant', colors: ['#09090b', '#27272a', '#d946ef', '#22d3ee'] },
   { id: 'acid-lime', name: 'Acid Lime', vibe: 'vibrant', colors: ['#09090b', '#1f2937', '#bef264', '#f9fafb'] },
   { id: 'lagos-night', name: 'Detty Gold', vibe: 'vibrant', colors: ['#0f0720', '#2e1065', '#f59e0b', '#fef3c7'] },

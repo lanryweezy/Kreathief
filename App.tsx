@@ -57,6 +57,9 @@ const RemixDesignPage = React.lazy(() =>
 const PricingPage = React.lazy(() =>
   import('./components/pages/PricingPage').then((m) => ({ default: m.PricingPage }))
 );
+const Trends2027LandingPage = React.lazy(() =>
+  import('./components/pages/Trends2027LandingPage').then((m) => ({ default: m.Trends2027LandingPage }))
+);
 const PwaInstallBanner = React.lazy(() =>
   import('./components/ui/PwaInstallBanner').then((m) => ({ default: m.PwaInstallBanner }))
 );
@@ -81,6 +84,7 @@ const PUBLIC_STATIC_PATHS = new Set([
   '/changelog',
   '/api',
   '/pricing',
+  '/trends-2027',
   '/showcase',
   '/mockup-proof',
   '/benchmarks',
@@ -122,6 +126,7 @@ function isPublicMarketingRoute(pathname: string, search: string): boolean {
     pathname === '/showcase' ||
     pathname === '/demo' ||
     pathname === '/pricing' ||
+    pathname === '/trends-2027' ||
     pathname === '/mockup-proof' ||
     pathname === '/benchmarks' ||
     pathname === '/mcp' ||
@@ -226,6 +231,7 @@ const App: React.FC = () => {
             <Route path="/demo" element={<ShowcasePage />} />
             <Route path="/templates" element={<ProgrammaticSeoPage section="styles" />} />
             <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/trends-2027" element={<Trends2027LandingPage />} />
             <Route path="/canvas" element={<Navigate to="/node" replace />} />
             <Route path="/nodes" element={<Navigate to="/node" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />

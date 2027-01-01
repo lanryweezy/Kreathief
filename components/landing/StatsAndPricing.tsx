@@ -52,30 +52,119 @@ export const Stats: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12 text-center items-center">
           <div className="group">
             <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-neutral-300 transition-colors">
-              <AnimatedNumber value={PLATFORM_METRICS.generationsRunCount} suffix="+" />
+              <AnimatedNumber value={PLATFORM_METRICS.adAnglesPerPhoto} />
             </div>
-            <div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400">Generations Run</div>
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-neutral-400">
+              Editable Ad Angles / Photo
+            </div>
           </div>
 
           <div className="group">
             <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-neutral-300 transition-colors">
-              <AnimatedNumber value={PLATFORM_METRICS.activeCreatorsCount} suffix="+" />
+              <AnimatedNumber value={PLATFORM_METRICS.printDpiStandard} suffix=" DPI" />
             </div>
-            <div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400">Active Creators</div>
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-neutral-400">
+              CMYK Print PDF &amp; PSD
+            </div>
           </div>
 
           <div className="group">
             <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-neutral-300 transition-colors">
-              <AnimatedNumber value={PLATFORM_METRICS.projectsSavedCount} suffix="+" />
+              <AnimatedNumber value={PLATFORM_METRICS.mcpToolsCount} />
             </div>
-            <div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400">Projects Saved</div>
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-neutral-400">Live MCP Studio Tools</div>
           </div>
 
           <div className="group">
             <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-neutral-300 transition-colors">
-              <AnimatedNumber value={PLATFORM_METRICS.workflowTimeSavedPercent} suffix="%" />
+              <AnimatedNumber value={PLATFORM_METRICS.exportFormatsCount} />
             </div>
-            <div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400">Workflow Time Saved</div>
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-neutral-400">
+              Commercial Export Formats
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const CampaignCostEstimator: React.FC = () => {
+  const [campaignsPerMonth, setCampaignsPerMonth] = useState(4);
+  const [costPerCampaignUsd, setCostPerCampaignUsd] = useState(150);
+
+  const currentMonthlySpend = campaignsPerMonth * costPerCampaignUsd;
+  const kreathiefAnnualMonthly = 15;
+  const illustrativeDelta = Math.max(0, currentMonthlySpend - kreathiefAnnualMonthly);
+
+  return (
+    <div
+      data-testid="campaign-cost-estimator"
+      className="mt-12 p-6 sm:p-8 rounded-3xl bg-[#0e0e16]/90 border border-white/10"
+    >
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="max-w-xl">
+          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-zinc-400 mb-2">
+            Illustrative Campaign Spend Estimator (Not Measured Savings)
+          </div>
+          <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white mb-2">
+            Compare outsourced per-campaign spend vs. Studio Pro.
+          </h3>
+          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+            Adjust your typical monthly campaign volume and external design cost below to calculate an illustrative
+            budget comparison against Studio Pro ($15/mo billed annually).
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1 max-w-2xl">
+          <div className="p-4 rounded-2xl bg-black/45 border border-white/10">
+            <label
+              htmlFor="est-campaigns-range"
+              className="flex items-center justify-between text-[11px] font-mono text-zinc-300 mb-2"
+            >
+              <span>Campaigns / mo</span>
+              <span className="text-white font-bold">{campaignsPerMonth}</span>
+            </label>
+            <input
+              id="est-campaigns-range"
+              type="range"
+              min={1}
+              max={20}
+              value={campaignsPerMonth}
+              onChange={(e) => setCampaignsPerMonth(Number(e.target.value))}
+              className="w-full accent-amber-400"
+            />
+          </div>
+
+          <div className="p-4 rounded-2xl bg-black/45 border border-white/10">
+            <label
+              htmlFor="est-cost-range"
+              className="flex items-center justify-between text-[11px] font-mono text-zinc-300 mb-2"
+            >
+              <span>Cost / campaign</span>
+              <span className="text-white font-bold">${costPerCampaignUsd}</span>
+            </label>
+            <input
+              id="est-cost-range"
+              type="range"
+              min={25}
+              max={500}
+              step={25}
+              value={costPerCampaignUsd}
+              onChange={(e) => setCostPerCampaignUsd(Number(e.target.value))}
+              className="w-full accent-amber-400"
+            />
+          </div>
+
+          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 flex flex-col justify-between">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-amber-300">Illustrative Difference</div>
+            <div className="text-2xl font-black text-white mt-1">
+              ${illustrativeDelta.toLocaleString()}
+              <span className="text-xs font-mono text-zinc-400">/mo</span>
+            </div>
+            <div className="text-[10px] font-mono text-zinc-400">
+              ${currentMonthlySpend.toLocaleString()} vs. ${kreathiefAnnualMonthly}/mo Pro
+            </div>
           </div>
         </div>
       </div>
@@ -467,6 +556,42 @@ export const Pricing: React.FC<PricingProps> = ({ onPlanSelect }) => {
               onPlanSelect={onPlanSelect}
             />
           ))}
+        </div>
+
+        {/* Illustrative Campaign Cost Estimator (Transparent Arithmetic — Clearly Labeled Illustrative) */}
+        <CampaignCostEstimator />
+
+        {/* Done-With-You Paid Pilot & Live Demo Direct Conversion Strip */}
+        <div className="mt-12 p-7 sm:p-9 rounded-3xl bg-[#111118]/90 border border-amber-400/25 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-amber-300 mb-2">
+              Done-With-You Campaign Pilot // Paystack NGN &amp; Stripe USD/EUR
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black tracking-tight text-white mb-2">
+              Want us to build your first 12-angle campaign live on your product?
+            </h3>
+            <p className="text-sm text-neutral-300 leading-relaxed">
+              Send one product photo on WhatsApp. We run a 10-minute live studio demo, hand you editable Kreathief files
+              (Meta ads, carousel, mockup, and print PDF), and set up your brand kit so your team can iterate weekly.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <a
+              href="https://wa.me/2348137502933?text=Hi%20Sulaiman%2C%20I%20want%20to%20book%20a%2010-minute%20Kreathief%20live%20demo%20%2F%20paid%20campaign%20pilot%20for%20our%20brand."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-6 py-3.5 rounded-2xl bg-gradient-to-b from-[#fffbeb] via-[#fde68a] to-[#f59e0b] text-black font-black text-xs uppercase tracking-wider hover:brightness-105 transition-all"
+            >
+              WhatsApp for Live Demo
+            </a>
+            <button
+              type="button"
+              onClick={onPlanSelect}
+              className="px-5 py-3.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-white font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+            >
+              View Credit Packs
+            </button>
+          </div>
         </div>
       </div>
     </section>

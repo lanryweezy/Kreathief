@@ -10,21 +10,51 @@ import { Icons } from '../../constants';
 import { PanelHeader } from './PanelHeader';
 import { log } from '../../utils/log';
 import { motionAudioEngine } from '../../utils/motion/motionAudioEngine';
-import { VoiceoverStudioSection } from './motion/VoiceoverStudioSection';
-import { AutoCaptionsAndReelSection } from './motion/AutoCaptionsAndReelSection';
-import { ArtboardBridgeSection } from './motion/ArtboardBridgeSection';
-import { OpenRouterVideoStudioSection } from './motion/OpenRouterVideoStudioSection';
-import { TalkingPresenterSection } from './motion/TalkingPresenterSection';
-import { VideoDubSection } from './motion/VideoDubSection';
-import { SoundtrackAndSfxSection } from './motion/SoundtrackAndSfxSection';
-import { ElementAndSeriesLockerSection } from './motion/ElementAndSeriesLockerSection';
-import { KeyframeGraphAndRigSection } from './motion/KeyframeGraphAndRigSection';
-import { DataMotionSection } from './motion/DataMotionSection';
 import { MotionCampaignBuilderSection } from './motion/MotionCampaignBuilderSection';
-import { ReferenceReelExtractorSection } from './motion/ReferenceReelExtractorSection';
-import { RetentionQaSection } from './motion/RetentionQaSection';
 import { MOTION_RECIPES, buildMotionRecipeLayers, type MotionRecipeId } from '../../services/motionRecipes';
 import { ARTBOARD_TRANSITION_OPTIONS } from '../../utils/motion/artboardTransitions';
+
+// Code-split secondary/tab-gated Motion Studio sections so opening MotionPanel does not eagerly parse 12 heavy studios
+const VoiceoverStudioSection = React.lazy(() =>
+  import('./motion/VoiceoverStudioSection').then((m) => ({ default: m.VoiceoverStudioSection }))
+);
+const AutoCaptionsAndReelSection = React.lazy(() =>
+  import('./motion/AutoCaptionsAndReelSection').then((m) => ({ default: m.AutoCaptionsAndReelSection }))
+);
+const ArtboardBridgeSection = React.lazy(() =>
+  import('./motion/ArtboardBridgeSection').then((m) => ({ default: m.ArtboardBridgeSection }))
+);
+const OpenRouterVideoStudioSection = React.lazy(() =>
+  import('./motion/OpenRouterVideoStudioSection').then((m) => ({ default: m.OpenRouterVideoStudioSection }))
+);
+const TalkingPresenterSection = React.lazy(() =>
+  import('./motion/TalkingPresenterSection').then((m) => ({ default: m.TalkingPresenterSection }))
+);
+const VideoDubSection = React.lazy(() =>
+  import('./motion/VideoDubSection').then((m) => ({ default: m.VideoDubSection }))
+);
+const SoundtrackAndSfxSection = React.lazy(() =>
+  import('./motion/SoundtrackAndSfxSection').then((m) => ({ default: m.SoundtrackAndSfxSection }))
+);
+const ElementAndSeriesLockerSection = React.lazy(() =>
+  import('./motion/ElementAndSeriesLockerSection').then((m) => ({ default: m.ElementAndSeriesLockerSection }))
+);
+const KeyframeGraphAndRigSection = React.lazy(() =>
+  import('./motion/KeyframeGraphAndRigSection').then((m) => ({ default: m.KeyframeGraphAndRigSection }))
+);
+const DataMotionSection = React.lazy(() =>
+  import('./motion/DataMotionSection').then((m) => ({ default: m.DataMotionSection }))
+);
+const ReferenceReelExtractorSection = React.lazy(() =>
+  import('./motion/ReferenceReelExtractorSection').then((m) => ({ default: m.ReferenceReelExtractorSection }))
+);
+const RetentionQaSection = React.lazy(() =>
+  import('./motion/RetentionQaSection').then((m) => ({ default: m.RetentionQaSection }))
+);
+
+const MotionSectionFallback = (
+  <div className="h-24 rounded-xl bg-white/[0.04] border border-white/[0.06] animate-pulse" />
+);
 
 const ANIMATION_TYPES = [
   { type: 'none', label: 'None', icon: Icons.Slash || Icons.X },
@@ -512,13 +542,15 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
 
         <div className="p-4 flex-1 overflow-y-auto custom-scrollbar space-y-6">
           {studioFocusTab === 'video' && (
-            <div className="space-y-5">
-              <OpenRouterVideoStudioSection activeArtboard={activeArtboard} />
+            <React.Suspense fallback={MotionSectionFallback}>
+              <div className="space-y-5">
+                <OpenRouterVideoStudioSection activeArtboard={activeArtboard} />
 
-              <div className="h-px bg-white/10 w-full" />
+                <div className="h-px bg-white/10 w-full" />
 
-              <ArtboardBridgeSection artboards={artboards} activeArtboard={activeArtboard} />
-            </div>
+                <ArtboardBridgeSection artboards={artboards} activeArtboard={activeArtboard} />
+              </div>
+            </React.Suspense>
           )}
 
           {/* Keep Campaign Builder mounted so generated QC strip & export buttons persist across tab switches */}
@@ -544,7 +576,9 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
 
             <div className="h-px bg-white/10 w-full my-4" />
 
-            <ReferenceReelExtractorSection />
+            <React.Suspense fallback={MotionSectionFallback}>
+              <ReferenceReelExtractorSection />
+            </React.Suspense>
 
             <div className="h-px bg-white/10 w-full my-4" />
 
@@ -1058,14 +1092,16 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               <div className="h-px bg-white/10 w-full my-4" />
 
               {/* CSV / JSON Data-Driven Animated Charts */}
-              <DataMotionSection activeArtboard={activeArtboard} />
+              <React.Suspense fallback={MotionSectionFallback}>
+                <DataMotionSection activeArtboard={activeArtboard} />
+              </React.Suspense>
 
               <div className="h-px bg-white/10 w-full my-4" />
             </>
           )}
 
           {studioFocusTab === 'voice' && (
-            <>
+            <React.Suspense fallback={MotionSectionFallback}>
               {/* AI Voiceover Studio (Task 3: MiniMax Turbo / ElevenLabs / Kokoro) */}
               <VoiceoverStudioSection activeArtboard={activeArtboard} timelineLayers={timelineLayers} />
 
@@ -1100,10 +1136,14 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               <VideoDubSection activeArtboard={activeArtboard} />
 
               <div className="h-px bg-white/10 w-full my-4" />
-            </>
+            </React.Suspense>
           )}
 
-          {studioFocusTab === 'qa' && <RetentionQaSection artboards={artboards} />}
+          {studioFocusTab === 'qa' && (
+            <React.Suspense fallback={MotionSectionFallback}>
+              <RetentionQaSection artboards={artboards} />
+            </React.Suspense>
+          )}
 
           {/* Social Reel Safe Zones */}
           <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
@@ -1729,12 +1769,14 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
           </>
         )}
 
-        <KeyframeGraphAndRigSection
-          selectedLayer={selectedLayer}
-          allLayers={activeArtboard?.layers || []}
-          anim={anim}
-          onUpdateAnim={updateAnim}
-        />
+        <React.Suspense fallback={MotionSectionFallback}>
+          <KeyframeGraphAndRigSection
+            selectedLayer={selectedLayer}
+            allLayers={activeArtboard?.layers || []}
+            anim={anim}
+            onUpdateAnim={updateAnim}
+          />
+        </React.Suspense>
 
         {motionStageTab !== 'enter' && (
           <div className="pt-2 flex gap-2 mt-auto">

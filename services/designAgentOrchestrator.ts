@@ -24,8 +24,16 @@ import {
   classifyDesignIntent,
   convertBlueprintLayerToCanvasLayer,
   generateDesignBlueprint,
+  isDivergentVarietyEnabled,
   processDesignBlueprint,
 } from './aiDesignDirector';
+import { generateDivergentConcepts, conceptToDirectionBrief } from './aiDirector/divergentConceptEngine';
+import { selectRotatedExemplars } from './aiDirector/rotatedExemplarLibrary';
+import {
+  computeSessionOriginalityScore,
+  getSessionExclusionHints,
+  recordSessionDesignOutcome,
+} from './aiDirector/sessionOriginalityTracker';
 import { selectDiverseLayoutRecipes, compileParametricLayout } from './parametricLayoutEngine';
 import { recommendPairingForStyle } from './typographyPairingEngine';
 import { solveDesignLayers } from '../utils/designSolver';
@@ -94,6 +102,8 @@ export interface DraftStageOptions {
   signal?: AbortSignal;
   /** Synthesis mode: 'auto' (triggers Masterpiece on poster/hero prompts), 'masterpiece' (Accordion top-down), or 'parametric'. */
   mode?: 'auto' | 'masterpiece' | 'parametric';
+  /** Feature switch for Variety Changes #1 (8->3 divergent concepts) & #2 (rotated examples). Defaults false (baseline). */
+  enableDivergentVariety?: boolean;
 }
 
 const VALID_BLUEPRINT_TYPES = new Set([
@@ -1103,7 +1113,73 @@ export async function draftAgentVariants(
       }
     })();
   const directionBudget = singleDirBenchmark ? 1 : options.plan === 'free' ? 2 : 3;
-  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, directionBudget);
+  const useDivergentVariety = isDivergentVarietyEnabled(options.enableDivergentVariety);
+  let dynamicDirections: ResolvedCreativeDirection[];
+
+  const sessionHints = useDivergentVariety ? getSessionExclusionHints(6) : null;
+
+  if (useDivergentVariety) {
+    // Change #1 (Idea before layout) + Change #7 (Session originality guard):
+    // Brainstorm 8 distinct visual metaphors, penalize repeats from this session, keep the 3 most different.
+    const ideation = await generateDivergentConcepts(intent, {
+      selectCount: directionBudget,
+      signal: options.signal,
+      avoidBackgroundHexes: sessionHints?.recentBackgroundHexes,
+      avoidDisplayFonts: sessionHints?.recentDisplayFonts,
+      avoidArchetypes: sessionHints?.recentArchetypes,
+    });
+    log.info('[AgentOrchestrator] Divergent 8->3 ideation complete', {
+      source: ideation.source,
+      candidates: ideation.allCandidates.length,
+      selected: ideation.selectedTop3.length,
+      avgPairwiseDistance: ideation.averagePairwiseDistance,
+      rejectedNearDuplicates: ideation.rejectedNearDuplicates,
+      sessionOriginalityScores: ideation.selectedTop3.map(
+        (c) =>
+          computeSessionOriginalityScore({
+            backgroundHex: c.paletteHex?.[0] || '',
+            displayFont: c.displayFont,
+            archetype: c.compositionArchetype,
+            visualMetaphor: c.visualMetaphor,
+          }).score
+      ),
+    });
+    ideation.selectedTop3.forEach((c) => {
+      recordSessionDesignOutcome({
+        id: c.id,
+        backgroundHex: c.paletteHex?.[0] || '',
+        displayFont: c.displayFont,
+        archetype: c.compositionArchetype,
+        visualMetaphor: c.visualMetaphor,
+        exemplarIds: c.referenceExemplarIds || [],
+      });
+    });
+    dynamicDirections = ideation.selectedTop3.map((concept, idx) => {
+      const mappedMode: ArtDirectionArchetypeId =
+        concept.compositionArchetype === 'type-behind-subject' ||
+        concept.compositionArchetype === 'edge-cropped-brutalist' ||
+        concept.compositionArchetype === 'diagonal-price-burst'
+          ? 'kinetic-poster'
+          : concept.compositionArchetype === 'oversized-kpi-grid' ||
+              concept.compositionArchetype === 'bento-telemetry-cards' ||
+              concept.compositionArchetype === 'architectural-split-60-40'
+            ? 'swiss-grid'
+            : 'editorial-photo';
+      return {
+        summary: concept.title,
+        brief: conceptToDirectionBrief(concept, idx, ideation.lockedFacts),
+        imagePrompt: concept.focalSubjectPrompt || `${intent}. ${concept.visualMetaphor}. Studio quality, no text.`,
+        artDirectionMode: mappedMode,
+        depthDecision: {
+          needsDepth: concept.compositionArchetype === 'type-behind-subject',
+          mode: concept.compositionArchetype === 'type-behind-subject' ? 'cutout-over-masthead' : 'flat-stage',
+          reason: `Divergent concept (${concept.compositionArchetype}) layout rule.`,
+        },
+      };
+    });
+  } else {
+    dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, directionBudget);
+  }
 
   options.onProgress?.(
     'planning',
@@ -1147,6 +1223,17 @@ export async function draftAgentVariants(
       })
     : Promise.resolve(null);
 
+  // Pre-assign non-overlapping rotated exemplar exclusions across parallel directions + recent session history
+  const rotatedExcludeSets: string[][] = [];
+  if (useDivergentVariety) {
+    const usedIds: string[] = [...(sessionHints?.recentExemplarIds || [])];
+    for (let i = 0; i < dynamicDirections.length; i++) {
+      rotatedExcludeSets.push([...usedIds]);
+      const picked = selectRotatedExemplars(intent, 2, usedIds);
+      picked.forEach((p) => usedIds.push(p.id));
+    }
+  }
+
   const blueprintResults = await Promise.allSettled(
     dynamicDirections.map(async (direction, dirIdx) => {
       const rawBlueprint = await generateDesignBlueprint(
@@ -1154,7 +1241,13 @@ export async function draftAgentVariants(
         canvasSize.width,
         canvasSize.height,
         strategyContext,
-        direction.brief
+        direction.brief,
+        useDivergentVariety
+          ? {
+              enableDivergentVariety: true,
+              rotatedExemplarExcludeIds: rotatedExcludeSets[dirIdx] || [],
+            }
+          : undefined
       );
       const sanitized = sanitizeBlueprint(rawBlueprint, canvasSize);
       if (!sanitized) {

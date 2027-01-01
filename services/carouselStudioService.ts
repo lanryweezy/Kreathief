@@ -692,6 +692,15 @@ export function resolveCarouselTheme(input: CarouselBriefInput): CarouselThemeTo
 }
 
 function deriveEditorialBrandName(topic: string): string {
+  const colonMatch = String(topic || '')
+    .trim()
+    .match(/^([A-Za-z0-9&'. -]{2,36})\s*[:—–-]\s+\S/);
+  if (colonMatch) {
+    const candidate = colonMatch[1].trim();
+    if (!/^\d+\s+/.test(candidate) && candidate.split(/\s+/).length <= 4) {
+      return candidate.toUpperCase();
+    }
+  }
   const clean = topic.replace(/[^a-zA-Z0-9\s]/g, ' ').trim();
   const words = clean
     .split(/\s+/)
@@ -703,7 +712,7 @@ function deriveEditorialBrandName(topic: string): string {
   if (words.length === 0) {
     return 'KREATHIEF STUDIO';
   }
-  return `${words[0].toUpperCase()} COLLECTIVE`;
+  return words.slice(0, 2).join(' ').toUpperCase();
 }
 
 /**

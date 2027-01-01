@@ -1,0 +1,52 @@
+name: Nightly Real-Model Design Eval (Spend-Capped)
+
+on:
+  schedule:
+    # Run once nightly at 03:00 UTC with a hard $0.50 USD spend cap
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Number of commercial briefs to evaluate (1-20)'
+        required: false
+        default: '5'
+      max_usd:
+        description: 'Hard spend cap in USD'
+        required: false
+        default: '0.50'
+      model:
+        description: 'OpenRouter model slug'
+        required: false
+        default: 'anthropic/claude-sonnet-5.6'
+
+jobs:
+  nightly-real-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run spend-capped real-model eval
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          EVAL_LIMIT: ${{ github.event.inputs.limit || '5' }}
+          EVAL_MAX_USD: ${{ github.event.inputs.max_usd || '0.50' }}
+          EVAL_MODEL: ${{ github.event.inputs.model || 'anthropic/claude-sonnet-5.6' }}
+        run: |
+          node scripts/evals/run-real-model-eval.mjs \
+            --limit "$EVAL_LIMIT" \
+            --max-usd "$EVAL_MAX_USD" \
+            --model "$EVAL_MODEL"
+
+      - name: Upload eval report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-real-eval-report
+          path: reports/real-evals/*.json
+          if-no-files-found: ignore

@@ -1,6 +1,8 @@
 import type { PremiumGraphicPack } from './premiumGraphicPacks';
 import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
+import { NB3_BIRDS_50_PACKS } from './nb3BirdsPacks';
+import { NB3_FISH_55_PACKS } from './nb3FishPacks';
 import { NB3_MASCOTS_100_PACKS } from './nb3Mascots100Packs';
 import { NB3_MASCOTS_WAVE2_PACKS } from './nb3MascotsWave2Packs';
 import { NB3_MASCOTS_WAVE3_PACKS } from './nb3MascotsWave3Packs';
@@ -108,6 +110,8 @@ export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
 export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_HOLIDAY_2027_ALL_ASSETS];
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
+  ...NB3_FISH_55_PACKS,
+  ...NB3_BIRDS_50_PACKS,
   ...NB3_MASCOTS_100_PACKS,
   ...NB3_MASCOTS_WAVE2_PACKS,
   ...NB3_MASCOTS_WAVE3_PACKS,
@@ -4839,6 +4843,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
  * ElementsPanel "3D Studio Props" rail for 1-click access.
  */
 const LIFESTYLE_NB3_PACK_IDS = new Set([
+  'nb3-fish-reef-tropical-2027',
+  'nb3-fish-ocean-predators-freshwater-2027',
+  'nb3-birds-raptors-wildlife-2027',
+  'nb3-birds-tropical-songbirds-2027',
   'nb3-faith-gospel-2027',
   'nb3-weddings-events-2027',
   'nb3-natural-botanical-props-2027',

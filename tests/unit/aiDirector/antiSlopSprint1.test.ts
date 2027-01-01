@@ -4,6 +4,7 @@ import { groundBlueprintLayersWithNb3Cutouts } from '../../../services/designAge
 import { loadNb3Catalog } from '../../../services/nb3PackCatalogLoader';
 import { buildRuntimeSystemPromptParts } from '../../../services/studioAgentRuntime';
 import { buildCacheableSystemPrompt, MODEL_TIERS } from '../../../services/aiDirector/modelRouter';
+import { AI_MODEL_ROLES } from '../../../config/aiModelRegistry';
 import type { Layer } from '../../../types';
 
 describe('AI Anti-Slop Sprint 1 Regressions', () => {
@@ -112,6 +113,6 @@ describe('AI Anti-Slop Sprint 1 Regressions', () => {
     const parts = buildCacheableSystemPrompt(staticPrefix, dynamicContext);
     expect(parts.length).toBeGreaterThanOrEqual(1);
     expect(parts[0].cache_control).toEqual({ type: 'ephemeral' });
-    expect(MODEL_TIERS.tiny).toBe('google/gemini-2.5-flash-lite');
+    expect(MODEL_TIERS.tiny).toBe(AI_MODEL_ROLES.tiny);
   });
 });

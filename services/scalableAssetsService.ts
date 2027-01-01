@@ -5,6 +5,8 @@
  * 3. Parametric Editable Promo Badge & Stamp Generator (infinite custom SVG badges)
  */
 
+import { buildElementSearchPlan, scoreElementCandidate } from '../utils/elementSearchEngine';
+
 export type Fluent3DCategory =
   | 'all'
   | 'lifestyle'
@@ -428,16 +430,18 @@ export const FLUENT_3D_CATALOG: Fluent3DAsset[] = [
 
 export function searchFluent3D(query: string, category: Fluent3DCategory = 'all'): Fluent3DAsset[] {
   const q = query.trim().toLowerCase();
-  return FLUENT_3D_CATALOG.filter((item) => {
-    const matchesCat = category === 'all' || item.category === category;
-    if (!matchesCat) {
-      return false;
-    }
-    if (!q) {
-      return true;
-    }
-    return item.name.toLowerCase().includes(q) || item.keywords.some((k) => k.includes(q));
-  });
+  if (!q) {
+    return FLUENT_3D_CATALOG.filter((item) => category === 'all' || item.category === category);
+  }
+  const plan = buildElementSearchPlan(q);
+  return FLUENT_3D_CATALOG.filter((item) => category === 'all' || item.category === category)
+    .map((item) => ({
+      item,
+      score: scoreElementCandidate({ name: item.name, keywords: item.keywords, packTitle: item.category }, plan),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.item);
 }
 
 // =========================================================================

@@ -111,6 +111,8 @@ export function getColorForUser(userId: string): string {
 class CollaborationService {
   private channel: RealtimeChannel | null = null;
   private pendingChannel: RealtimeChannel | null = null;
+  private localChannel: BroadcastChannel | null = null;
+  private localPeers = new Map<string, PresenceState>();
   private joinSeq = 0;
   private projectId: string | null = null;
   private userId: string | null = null;
@@ -149,6 +151,14 @@ class CollaborationService {
   private onSyncReady: (() => void) | null = null;
 
   private safeSend(event: string, payload: Record<string, unknown>): void {
+    if (this.localChannel) {
+      try {
+        this.localChannel.postMessage({ event, payload, senderSessionId: this.sessionId });
+      } catch (err) {
+        log.warn('[Collaboration] Local BroadcastChannel postMessage failed', { event, err });
+      }
+      return;
+    }
     const channel = this.channel;
     if (!channel) {
       return;
@@ -231,7 +241,7 @@ class CollaborationService {
   }
 
   private sendStateSnapshot(requestId: string, targetSessionId: string): void {
-    if (!this.channel || !this.userId || !this.getStateSnapshot) {
+    if ((!this.channel && !this.localChannel) || !this.userId || !this.getStateSnapshot) {
       return;
     }
     let serialized: string;
@@ -341,6 +351,23 @@ class CollaborationService {
   }
 
   private async teardownChannels(): Promise<void> {
+    if (this.localChannel) {
+      try {
+        if (this.userId) {
+          this.localChannel.postMessage({
+            event: 'presence_leave',
+            payload: { userId: this.userId, sessionId: this.sessionId },
+            senderSessionId: this.sessionId,
+          });
+        }
+        this.localChannel.close();
+      } catch {
+        // Ignore BroadcastChannel close errors
+      }
+      this.localChannel = null;
+    }
+    this.localPeers.clear();
+
     const channelsToRemove = new Set<RealtimeChannel>();
     if (this.pendingChannel) {
       channelsToRemove.add(this.pendingChannel);
@@ -393,7 +420,7 @@ class CollaborationService {
       onSyncReady?: () => void;
     }
   ): Promise<void> {
-    if (!isSupabaseConfigured || !projectId || !user.id) {
+    if (!projectId || !user.id) {
       return;
     }
 
@@ -405,15 +432,165 @@ class CollaborationService {
       return;
     }
 
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (mySeq !== this.joinSeq) {
+    let accessToken: string | null = null;
+    if (isSupabaseConfigured) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (mySeq !== this.joinSeq) {
+        return;
+      }
+      accessToken = sessionData?.session?.access_token ?? null;
+    }
+
+    const attachCallbacks = () => {
+      this.userId = user.id;
+      this.userName = user.name || 'Guest Designer';
+      this.userColor = getColorForUser(user.id);
+      this.projectId = projectId;
+      this.onPresenceChange = callbacks.onPresenceChange || null;
+      this.onCursorMove = callbacks.onCursorMove || null;
+      this.onLayerChange = callbacks.onLayerChange || null;
+      this.onSelectionChange = callbacks.onSelectionChange || null;
+      this.onLayerLock = callbacks.onLayerLock || null;
+      this.onLayerUnlock = callbacks.onLayerUnlock || null;
+      this.onReviewEvent = callbacks.onReviewEvent || null;
+      this.onUserJoined = callbacks.onUserJoined || null;
+      this.onUserLeft = callbacks.onUserLeft || null;
+      this.getStateSnapshot = callbacks.getStateSnapshot || null;
+      this.onStateSnapshot = callbacks.onStateSnapshot || null;
+      this.onSyncReady = callbacks.onSyncReady || null;
+      this.resetSyncHandshake();
+    };
+
+    // Local / guest multi-tab realtime fallback via same-origin BroadcastChannel (never opens Supabase channel without auth)
+    if (!isSupabaseConfigured || !accessToken) {
+      if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+        return;
+      }
+      attachCallbacks();
+      const bc = new BroadcastChannel(`kreathief:collab:${projectId}`);
+      this.localChannel = bc;
+      const myPresence: PresenceState = {
+        userId: user.id,
+        userName: this.userName,
+        userAvatar: user.avatar,
+        cursor: null,
+        color: this.userColor,
+        activeLayerId: null,
+        isTyping: false,
+        lastSeen: Date.now(),
+      };
+      this.localPeers.set(this.sessionId, myPresence);
+      const emitLocalPresence = () => {
+        this.onPresenceChange?.(Array.from(this.localPeers.values()));
+      };
+      bc.onmessage = (ev: MessageEvent) => {
+        const msg = ev.data as { event?: string; payload?: unknown; senderSessionId?: string } | null;
+        if (!msg || typeof msg.event !== 'string' || msg.senderSessionId === this.sessionId) {
+          return;
+        }
+        const payload = msg.payload;
+        if (msg.event === 'presence_announce' && isRecord(payload) && typeof payload.userId === 'string') {
+          const peerSession = typeof msg.senderSessionId === 'string' ? msg.senderSessionId : payload.userId;
+          const isNew = !this.localPeers.has(peerSession);
+          const peerState = payload as unknown as PresenceState;
+          this.localPeers.set(peerSession, peerState);
+          emitLocalPresence();
+          if (isNew) {
+            this.onUserJoined?.(peerState);
+            this.safeSend('presence_reply', myPresence as unknown as Record<string, unknown>);
+          }
+          return;
+        }
+        if (msg.event === 'presence_reply' && isRecord(payload) && typeof payload.userId === 'string') {
+          const peerSession = typeof msg.senderSessionId === 'string' ? msg.senderSessionId : payload.userId;
+          this.localPeers.set(peerSession, payload as unknown as PresenceState);
+          emitLocalPresence();
+          return;
+        }
+        if (msg.event === 'presence_leave' && isRecord(payload) && typeof payload.userId === 'string') {
+          const peerSession = typeof msg.senderSessionId === 'string' ? msg.senderSessionId : payload.userId;
+          this.localPeers.delete(peerSession);
+          emitLocalPresence();
+          this.onUserLeft?.(payload.userId);
+          return;
+        }
+        if (
+          msg.event === 'cursor_move' &&
+          isRecord(payload) &&
+          typeof payload.userId === 'string' &&
+          isRecord(payload.cursor) &&
+          typeof payload.cursor.x === 'number' &&
+          Number.isFinite(payload.cursor.x) &&
+          typeof payload.cursor.y === 'number' &&
+          Number.isFinite(payload.cursor.y)
+        ) {
+          this.onCursorMove?.(payload.userId, { x: payload.cursor.x, y: payload.cursor.y });
+          return;
+        }
+        if (
+          msg.event === 'layer_change' &&
+          isRecord(payload) &&
+          typeof payload.userId === 'string' &&
+          typeof payload.layerId === 'string' &&
+          LAYER_CHANGE_TYPES.has(payload.type as LayerChangeType) &&
+          (payload.type !== 'batch' || Array.isArray(payload.ops)) &&
+          this.acceptSequencedChange(payload)
+        ) {
+          this.onLayerChange?.(payload as unknown as LayerChange);
+          return;
+        }
+        if (msg.event === 'request_state_sync' && isRecord(payload) && payload.userId !== undefined) {
+          this.handleStateSyncRequest(payload);
+          return;
+        }
+        if (msg.event === 'state_sync_snapshot' && isRecord(payload)) {
+          this.handleStateSyncSnapshot(payload);
+          return;
+        }
+        if (msg.event === 'selection_change' && isRecord(payload) && typeof payload.userId === 'string') {
+          const sel = isRecord(payload.selection)
+            ? (payload.selection as { x: number; y: number; width: number; height: number; layerId: string | null })
+            : null;
+          this.onSelectionChange?.(payload.userId, sel);
+          return;
+        }
+        if (
+          msg.event === 'layer_lock' &&
+          isRecord(payload) &&
+          typeof payload.layerId === 'string' &&
+          typeof payload.userId === 'string'
+        ) {
+          this.onLayerLock?.(payload as unknown as LayerSoftLock);
+          return;
+        }
+        if (
+          msg.event === 'layer_unlock' &&
+          isRecord(payload) &&
+          typeof payload.layerId === 'string' &&
+          typeof payload.userId === 'string'
+        ) {
+          this.onLayerUnlock?.({ layerId: payload.layerId, userId: payload.userId });
+          return;
+        }
+        if (
+          msg.event === 'review_event' &&
+          isRecord(payload) &&
+          (payload.kind === 'comment' || payload.kind === 'approval')
+        ) {
+          this.onReviewEvent?.(payload as unknown as RealtimeReviewEvent);
+        }
+      };
+      emitLocalPresence();
+      this.safeSend('presence_announce', myPresence as unknown as Record<string, unknown>);
+      this.startStateSyncHandshake();
+      if (this.syncTimer) {
+        clearTimeout(this.syncTimer);
+        this.syncTimer = setTimeout(() => this.markSynced(), 350);
+      }
+      log.info('[Collaboration] Joined local multi-tab BroadcastChannel', { projectId });
       return;
     }
 
-    const accessToken = sessionData?.session?.access_token;
-    if (!accessToken) {
-      return;
-    }
     const realtimeClient = supabase.realtime as { setAuth?: (token: string) => Promise<void> | void } | undefined;
     if (realtimeClient && typeof realtimeClient.setAuth === 'function') {
       await realtimeClient.setAuth(accessToken);
@@ -422,23 +599,7 @@ class CollaborationService {
       return;
     }
 
-    this.userId = user.id;
-    this.userName = user.name || 'Guest Designer';
-    this.userColor = getColorForUser(user.id);
-    this.projectId = projectId;
-    this.onPresenceChange = callbacks.onPresenceChange || null;
-    this.onCursorMove = callbacks.onCursorMove || null;
-    this.onLayerChange = callbacks.onLayerChange || null;
-    this.onSelectionChange = callbacks.onSelectionChange || null;
-    this.onLayerLock = callbacks.onLayerLock || null;
-    this.onLayerUnlock = callbacks.onLayerUnlock || null;
-    this.onReviewEvent = callbacks.onReviewEvent || null;
-    this.onUserJoined = callbacks.onUserJoined || null;
-    this.onUserLeft = callbacks.onUserLeft || null;
-    this.getStateSnapshot = callbacks.getStateSnapshot || null;
-    this.onStateSnapshot = callbacks.onStateSnapshot || null;
-    this.onSyncReady = callbacks.onSyncReady || null;
-    this.resetSyncHandshake();
+    attachCallbacks();
 
     const channelName = `project:${projectId}`;
     const channel = supabase.channel(channelName, {
@@ -675,7 +836,7 @@ class CollaborationService {
 
   // Throttled cursor broadcast (~30 per second); receivers interpolate between samples
   broadcastCursor(cursor: { x: number; y: number }): void {
-    if (!this.channel || !this.userId) {
+    if ((!this.channel && !this.localChannel) || !this.userId) {
       return;
     }
 
@@ -687,12 +848,8 @@ class CollaborationService {
 
     this.cursorThrottleTimer = setTimeout(() => {
       this.cursorThrottleTimer = null;
-      if (this.lastCursorBroadcast && this.channel && this.userId) {
-        this.channel.send({
-          type: 'broadcast',
-          event: 'cursor_move',
-          payload: { userId: this.userId, cursor: this.lastCursorBroadcast },
-        });
+      if (this.lastCursorBroadcast && (this.channel || this.localChannel) && this.userId) {
+        this.safeSend('cursor_move', { userId: this.userId, cursor: this.lastCursorBroadcast });
       }
     }, CURSOR_BROADCAST_INTERVAL_MS);
   }
@@ -700,12 +857,15 @@ class CollaborationService {
   /** True when local edits may be broadcast: joined, late-join sync resolved, same project. */
   isLiveSyncReady(projectId?: string | null): boolean {
     return Boolean(
-      this.channel && this.userId && this.syncState === 'synced' && (!projectId || projectId === this.projectId)
+      (this.channel || this.localChannel) &&
+      this.userId &&
+      this.syncState === 'synced' &&
+      (!projectId || projectId === this.projectId)
     );
   }
 
   broadcastLayerChange(change: Omit<LayerChange, 'userId' | 'timestamp' | 'opSeq' | 'sessionId'>): void {
-    if (!this.channel || !this.userId) {
+    if ((!this.channel && !this.localChannel) || !this.userId) {
       return;
     }
 
@@ -720,7 +880,7 @@ class CollaborationService {
 
   /** Broadcast store-derived ops as size-bounded 'batch' changes. */
   broadcastSyncOps(ops: SyncOp[]): void {
-    if (!this.channel || !this.userId || ops.length === 0) {
+    if ((!this.channel && !this.localChannel) || !this.userId || ops.length === 0) {
       return;
     }
     let batch: SyncOp[] = [];
@@ -766,18 +926,14 @@ class CollaborationService {
   broadcastSelection(
     selection: { x: number; y: number; width: number; height: number; layerId: string | null } | null
   ): void {
-    if (!this.channel || !this.userId) {
+    if ((!this.channel && !this.localChannel) || !this.userId) {
       return;
     }
 
-    this.channel.send({
-      type: 'broadcast',
-      event: 'selection_change',
-      payload: {
-        userId: this.userId,
-        selection,
-        timestamp: Date.now(),
-      },
+    this.safeSend('selection_change', {
+      userId: this.userId,
+      selection,
+      timestamp: Date.now(),
     });
   }
 
@@ -786,7 +942,7 @@ class CollaborationService {
     action: 'dragging' | 'editing' | 'resizing',
     ttlMs = 15000
   ): LayerSoftLock | null {
-    if (!layerId || !this.channel || !this.userId) {
+    if (!layerId || (!this.channel && !this.localChannel) || !this.userId) {
       return null;
     }
     const now = Date.now();
@@ -800,47 +956,45 @@ class CollaborationService {
       expiresAt: now + Math.max(2000, ttlMs),
     };
 
-    this.channel.send({
-      type: 'broadcast',
-      event: 'layer_lock',
-      payload: lock,
-    });
+    this.safeSend('layer_lock', lock as unknown as Record<string, unknown>);
     void this.updatePresence({ activeLayerId: layerId });
     return lock;
   }
 
   broadcastLayerUnlock(layerId: string): void {
-    if (!layerId || !this.channel || !this.userId) {
+    if (!layerId || (!this.channel && !this.localChannel) || !this.userId) {
       return;
     }
-    this.channel.send({
-      type: 'broadcast',
-      event: 'layer_unlock',
-      payload: {
-        layerId,
-        userId: this.userId,
-        timestamp: Date.now(),
-      },
+    this.safeSend('layer_unlock', {
+      layerId,
+      userId: this.userId,
+      timestamp: Date.now(),
     });
     void this.updatePresence({ activeLayerId: null });
   }
 
   broadcastReviewEvent(event: Omit<RealtimeReviewEvent, 'userId' | 'timestamp'>): void {
-    if (!this.channel) {
+    if (!this.channel && !this.localChannel) {
       return;
     }
-    this.channel.send({
-      type: 'broadcast',
-      event: 'review_event',
-      payload: {
-        ...event,
-        userId: this.userId || 'guest-reviewer',
-        timestamp: Date.now(),
-      },
+    this.safeSend('review_event', {
+      ...event,
+      userId: this.userId || 'guest-reviewer',
+      timestamp: Date.now(),
     });
   }
 
   async updatePresence(updates: Partial<PresenceState>): Promise<void> {
+    if (this.localChannel && this.userId) {
+      const current = this.localPeers.get(this.sessionId);
+      if (current) {
+        const next = { ...current, ...updates, lastSeen: Date.now() };
+        this.localPeers.set(this.sessionId, next);
+        this.safeSend('presence_announce', next as unknown as Record<string, unknown>);
+        this.onPresenceChange?.(Array.from(this.localPeers.values()));
+      }
+      return;
+    }
     if (!this.channel || !this.userId) {
       return;
     }
@@ -858,6 +1012,9 @@ class CollaborationService {
   }
 
   getOnlineUsers(): PresenceState[] {
+    if (this.localChannel) {
+      return Array.from(this.localPeers.values());
+    }
     if (!this.channel) {
       return [];
     }

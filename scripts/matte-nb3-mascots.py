@@ -223,6 +223,8 @@ def main():
             raise ValueError(f'Sheet {sheet_idx} must have 4 items')
 
         for q_idx, item in enumerate(sheet['items']):
+            if item.get('skip'):
+                continue
             q_pil = quads[q_idx]
             rgb = np.array(q_pil)
             alpha = infer_rmbg_alpha(model, q_pil, device)

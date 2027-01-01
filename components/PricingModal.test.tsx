@@ -68,21 +68,23 @@ describe('PricingModal accessibility and interaction', () => {
     const paystackBtn = within(gatewayGroup).getByRole('button', { name: /Paystack/i });
     expect(stripeBtn).toHaveAttribute('aria-pressed', 'true');
     expect(paystackBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText(`$${PLANS.pro.monthlyPriceUsd}`)).toBeInTheDocument();
+    // PricingModal defaults to annual billing ($15/mo)
+    expect(screen.getByText(`$${PLANS.pro.annualPriceUsd}`)).toBeInTheDocument();
 
     fireEvent.click(paystackBtn);
     expect(stripeBtn).toHaveAttribute('aria-pressed', 'false');
     expect(paystackBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(`NGN ${PLANS.pro.monthlyPriceNgn.toLocaleString()}`)).toBeInTheDocument();
+    expect(screen.getByText(`NGN ${PLANS.pro.annualPriceNgn.toLocaleString()}`)).toBeInTheDocument();
 
     const billingGroup = screen.getByRole('group', { name: 'Billing cycle' });
     const annualBtn = within(billingGroup).getByRole('button', { name: /Annual billing/i });
     const monthlyBtn = within(billingGroup).getByRole('button', { name: /Monthly billing/i });
-    fireEvent.click(annualBtn);
-
     expect(annualBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(monthlyBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText(`NGN ${PLANS.pro.annualPriceNgn.toLocaleString()}`)).toBeInTheDocument();
+    fireEvent.click(monthlyBtn);
+
+    expect(monthlyBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(annualBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText(`NGN ${PLANS.pro.monthlyPriceNgn.toLocaleString()}`)).toBeInTheDocument();
   });
 
   it('tracks upgrade_viewed once on mount and does not re-fire when toggling options', async () => {
@@ -97,7 +99,7 @@ describe('PricingModal accessibility and interaction', () => {
     expect(analyticsService.trackFunnelStep).toHaveBeenCalledTimes(1);
     expect(analyticsService.trackFunnelStep).toHaveBeenCalledWith('upgrade_viewed', {
       provider: 'stripe',
-      billingCycle: 'monthly',
+      billingCycle: 'annual',
     });
   });
 
@@ -118,11 +120,11 @@ describe('PricingModal accessibility and interaction', () => {
 
     expect(analyticsService.trackFunnelStep).toHaveBeenCalledWith('upgrade_clicked', {
       provider: 'stripe',
-      billingCycle: 'monthly',
+      billingCycle: 'annual',
     });
     expect(analyticsService.track).toHaveBeenCalledWith('upgrade_error', {
       provider: 'stripe',
-      billingCycle: 'monthly',
+      billingCycle: 'annual',
       device: expect.stringMatching(/^(mobile|desktop)$/),
       code: 'NETWORK_ERROR',
     });

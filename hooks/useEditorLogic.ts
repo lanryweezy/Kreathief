@@ -357,13 +357,15 @@ export const useEditorLogic = (initialProject?: Project) => {
   );
 
   const handleBooleanOperation = async (operation: 'union' | 'subtract' | 'intersect' | 'exclude') => {
+    const { isBooleanCapableLayer, performBooleanOnLayers } = await import('../utils/booleanOperations');
     const selectedIdsSet = new Set(selectedLayerIds);
-    const selectedPaths = layers.filter((l: any) => selectedIdsSet.has(l.id) && l.type === 'path') as ShapeLayer[];
+    const selectedPaths = layers.filter(
+      (l: any) => selectedIdsSet.has(l.id) && isBooleanCapableLayer(l)
+    ) as ShapeLayer[];
     if (selectedPaths.length < 2) {
-      addToast('Select at least two path layers.', 'warning');
+      addToast('Select at least two vector shapes or path layers.', 'warning');
       return;
     }
-    const { performBooleanOnLayers } = await import('../utils/booleanOperations');
     const result = performBooleanOnLayers(selectedPaths, operation);
     if (!result) {
       addToast('Boolean operation failed — selected layers have no valid paths.', 'error');
@@ -402,16 +404,27 @@ export const useEditorLogic = (initialProject?: Project) => {
       setBooleanPreview(null);
       return;
     }
+    const { isBooleanCapableLayer, layerToLocalVectorPath, getBooleanOperation } =
+      await import('../utils/booleanOperations');
     const selectedIdsSet = new Set(selectedLayerIds);
-    const selectedPaths = layers.filter((l: any) => selectedIdsSet.has(l.id) && l.type === 'path') as ShapeLayer[];
+    const selectedPaths = layers.filter(
+      (l: any) => selectedIdsSet.has(l.id) && isBooleanCapableLayer(l)
+    ) as ShapeLayer[];
     if (selectedPaths.length < 2) {
       return;
     }
-    const { getBooleanOperation } = await import('../utils/booleanOperations');
-    const globalPaths = selectedPaths.map((layer) => {
-      const path = VectorUtils.parsePath(layer.pathData || '');
-      return { ...path, points: path.points.map((p) => ({ ...p, x: p.x + layer.x, y: p.y + layer.y })) };
-    });
+    const globalPaths = selectedPaths
+      .map((layer) => {
+        const path = layerToLocalVectorPath(layer);
+        if (!path || path.points.length === 0) {
+          return null;
+        }
+        return { ...path, points: path.points.map((p) => ({ ...p, x: p.x + layer.x, y: p.y + layer.y })) };
+      })
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    if (globalPaths.length < 2) {
+      return;
+    }
     let resultPath = globalPaths[0]!;
     for (let i = 1; i < globalPaths.length; i++) {
       try {

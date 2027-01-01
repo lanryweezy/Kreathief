@@ -1393,12 +1393,51 @@ Layers: ${JSON.stringify(layerSummaries)}`;
     get().saveToHistory();
     const currentArtboards = get().artboards;
     const activeId = get().activeArtboardId;
-    const templateLayers = structuredClone(resolved.state.layers || []);
-    const nextSize = resolved.state.canvasSize;
+    const templateArtboards =
+      Array.isArray(resolved.state.artboards) && resolved.state.artboards.length > 0
+        ? structuredClone(resolved.state.artboards)
+        : null;
+    const resolvedBg = resolved.state.canvasBackgroundColor || templateArtboards?.[0]?.backgroundColor || '#ffffff';
+    const nextSize =
+      resolved.state.canvasSize ||
+      resolved.size ||
+      (templateArtboards?.[0]
+        ? {
+            width: templateArtboards[0].width,
+            height: templateArtboards[0].height,
+            name: resolved.name || 'Template',
+          }
+        : undefined);
+
+    if (templateArtboards && templateArtboards.length > 1) {
+      const normalizedBoards = templateArtboards.map((board: any, idx: number) => ({
+        ...board,
+        id: board.id || `artboard-${idx + 1}`,
+        name: board.name || `Slide ${idx + 1}`,
+        backgroundColor: board.backgroundColor || resolvedBg,
+        layers: Array.isArray(board.layers) ? board.layers : [],
+      }));
+      set({
+        artboards: normalizedBoards,
+        activeArtboardId: normalizedBoards[0].id,
+        canvasBackgroundColor: normalizedBoards[0].backgroundColor || resolvedBg,
+        canvasFilters: resolved.state.canvasFilters ? { ...resolved.state.canvasFilters } : get().canvasFilters,
+        canvasSize: nextSize ? { ...nextSize } : get().canvasSize,
+        selectedLayerIds: [],
+      });
+      return;
+    }
+
+    const templateLayers = structuredClone(
+      Array.isArray(resolved.state.layers) && resolved.state.layers.length > 0
+        ? resolved.state.layers
+        : templateArtboards?.[0]?.layers || []
+    );
     const updatedArtboards = currentArtboards.map((a: any) =>
       a.id === activeId
         ? {
             ...a,
+            backgroundColor: resolvedBg,
             layers: templateLayers,
             ...(nextSize?.width && nextSize?.height ? { width: nextSize.width, height: nextSize.height } : {}),
           }
@@ -1406,7 +1445,7 @@ Layers: ${JSON.stringify(layerSummaries)}`;
     );
     set({
       artboards: updatedArtboards,
-      canvasBackgroundColor: resolved.state.canvasBackgroundColor,
+      canvasBackgroundColor: resolvedBg,
       canvasFilters: resolved.state.canvasFilters ? { ...resolved.state.canvasFilters } : get().canvasFilters,
       canvasSize: nextSize ? { ...nextSize } : get().canvasSize,
       selectedLayerIds: [],

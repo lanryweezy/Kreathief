@@ -92,3 +92,8 @@ outreach/
 
 # Generated outbound visual-hook renders
 output/
+
+# Local QA artifacts & private prospect outreach ops (keep out of public repo)
+kreathief-qa/
+sales-ops/
+

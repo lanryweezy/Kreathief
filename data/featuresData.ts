@@ -1791,6 +1791,90 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['background-remover', 'app-icon-generator', 'ai-brand-poster-maker'],
   },
+  'print-shops-branding-houses': {
+    slug: 'print-shops-branding-houses',
+    segmentAlias: 'print-shops',
+    category: 'segment',
+    title: 'Print Shops, Sign Makers & Commercial Branding Houses',
+    metaTitle: 'Browser Print Design Studio for Print Shops & Branding Houses | Kreathief',
+    metaDescription:
+      'Replace desktop CorelDRAW friction with browser-native Pen Tool, Vector Booleans, layered PSD, and 300 DPI FOGRA39 CMYK PDFs with bleed & crop marks.',
+    badge: 'Commercial Print & Sign Production',
+    headline: 'Cut client flyer, banner, and merch prep to minutes on any computer.',
+    subheadline:
+      'Built for commercial print shops, branding houses, and sign makers who need real 300 DPI FOGRA39 CMYK PDFs with bleed and crop marks, Vector Booleans, and layered PSD handoffs without desktop license walls.',
+    heroCta: 'Launch Print & Vector Studio',
+    editorToolParam: 'draw',
+    demoType: 'vector',
+    benefits: [
+      {
+        title: '300 DPI FOGRA39 CMYK PDF + Bleed & Crop Marks',
+        description:
+          'Preview CMYK gamut shifts live on canvas, run automatic 300 DPI preflight checks, and export commercial press PDFs with trim boxes and crop marks.',
+        iconName: 'Printer',
+      },
+      {
+        title: 'Pen Tool & Vector Booleans (Weld, Trim, Intersect, Exclude)',
+        description:
+          'Clean up client logos, build roll-up banners, certificates, and die-cut signage vectors directly in Chrome or Safari on Mac and Windows.',
+        iconName: 'PenTool',
+      },
+      {
+        title: 'Non-Flattened PSD & Live SVG Exports Included Free',
+        description:
+          'Stop paying extra seat fees just to send editable multi-layer PSDs or clean SVG files to corporate and agency clients.',
+        iconName: 'Layers',
+      },
+      {
+        title: 'Paystack Naira Bulk Packs & Global Stripe Billing',
+        description:
+          'Start free with zero watermarks, or add affordable local Paystack NGN credit packs and Studio Pro seats for busy print counters.',
+        iconName: 'Zap',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Pick your print size or import client SVG/PDF/PSD',
+        description:
+          'Start from A4 flyers, roll-up banners, business cards, or certificates — or import exported SVG/PDF artwork from legacy .cdr archives.',
+      },
+      {
+        step: '02',
+        title: 'Customize vectors, typography, and brand colors',
+        description:
+          'Edit every headline, QR code, vector shape, and logo with live snapping and multi-shape Booleans.',
+      },
+      {
+        step: '03',
+        title: 'Preflight & export press-ready 300 DPI CMYK PDF',
+        description:
+          'Verify margins and DPI in one click, then download a print-ready PDF with 3mm bleed and crop marks straight to your press queue.',
+      },
+    ],
+    overview: [
+      'Commercial print houses and branding studios handle dozens of fast-turnaround jobs every week: business cards, pull-up banners, event flyers, certificates, packaging labels, and branded merchandise. Desktop suites like CorelDRAW slow teams down with expensive updates and painful Mac installs, while basic online tools lack CMYK bleed, vector Booleans, and layered PSD export.',
+      'Kreathief gives print shops a single browser workspace with 300 DPI FOGRA39 CMYK preflight, Pen Tool + multi-shape Vector Booleans, layered PSD and SVG exports, and local Paystack NGN + global Stripe billing.',
+    ],
+    faqs: [
+      {
+        question: 'Can my print shop run Kreathief on both MacBooks and Windows counter PCs?',
+        answer:
+          'Yes. Kreathief runs directly in Chrome, Safari, and Edge across macOS, Windows, and Chromebooks with offline IndexedDB crash recovery.',
+      },
+      {
+        question: 'Does Kreathief include bleed, crop marks, and 300 DPI CMYK PDF export?',
+        answer:
+          'Yes. Export Modal includes a dedicated Print PDF preset with CMYK soft-proofing, 300 DPI preflight validation, trim boxes, bleed, and crop marks.',
+      },
+      {
+        question: 'How do we migrate existing CorelDRAW (.cdr) client templates?',
+        answer:
+          'Binary .cdr files are proprietary to CorelDRAW. Export reusable legacy .cdr templates once as .svg or .pdf and import them into Kreathief to keep editing cleanly.',
+      },
+    ],
+    relatedSlugs: ['coreldraw-alternative', 'cmyk-print-pdf', 'psd-editor-online'],
+  },
   ...MINI_TOOL_SEO_PAGES,
 };
 
@@ -1802,6 +1886,8 @@ export const SEGMENT_ALIASES: Record<string, string> = {
   'ecommerce-dtc': 'ecommerce-product-scenes',
   ecommerce: 'ecommerce-product-scenes',
   dtc: 'ecommerce-product-scenes',
+  'print-shops': 'print-shops-branding-houses',
+  'sign-makers': 'print-shops-branding-houses',
 };
 
 export function resolveFeaturePage(slug?: string): FeaturePageData | undefined {

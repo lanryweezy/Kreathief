@@ -38,6 +38,24 @@ interface VerticalProfile {
 
 const VERTICAL_PROFILES: VerticalProfile[] = [
   {
+    id: 'marine-fish-seafood',
+    pattern:
+      /\b(fish|fishes|seafood|aquarium|reef|coral|shark|manta\s*ray|stingray|clownfish|tang|angelfish|lionfish|seahorse|seadragon|koi|betta|goldfish|arowana|tuna|marlin|sailfish|swordfish|mahi|barracuda|snapper|grouper|salmon|trout|bass|pike|tilapia|catfish|sturgeon|anglerfish|oarfish|ocean|marine|sushi|fishing|pescatarian|pepper\s*soup)\b/i,
+    seedTerms: ['fish', 'koi', 'shark', 'clownfish', 'salmon', 'snapper', 'tilapia', 'catfish', 'reef', 'ocean'],
+    preferredPackIds: ['nb3-fish-reef-tropical-2027', 'nb3-fish-ocean-predators-freshwater-2027'],
+  },
+  {
+    id: 'birds-wildlife-nature',
+    pattern:
+      /\b(bird|birds|eagle|falcon|hawk|owl|dove|raven|crow|crane|heron|swan|flamingo|penguin|puffin|pelican|albatross|ostrich|duck|macaw|parrot|toucan|cockatoo|peacock|hummingbird|kingfisher|quetzal|roller|ibis|cardinal|blue\s*jay|robin|swallow|goldfinch|woodpecker|hoopoe|shoebill|kiwi|pheasant|magpie|wildlife|ornithology|safari|nature|tropical|rainforest|botanical|wings|feather|feathers|avian)\b/i,
+    seedTerms: ['bird', 'eagle', 'owl', 'dove', 'macaw', 'flamingo', 'peacock', 'hummingbird', 'swan', 'wildlife'],
+    preferredPackIds: [
+      'nb3-birds-raptors-wildlife-2027',
+      'nb3-birds-tropical-songbirds-2027',
+      'nb3-natural-botanical-props-2027',
+    ],
+  },
+  {
     id: 'brand-mascots-3d',
     pattern:
       /\b(mascot|character|cute|chibi|blind\s*box|vinyl\s*toy|avatar|buddy|cartoon|animal|corgi|shiba|fox|panda|lion|dragon|robot|owl|bear|cat|dog|bunny|penguin|unicorn|gaming|esports|rpg|knight|samurai|ninja|pirate|viking)\b/i,
@@ -64,6 +82,7 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
     seedTerms: ['church', 'bible', 'dove', 'pastor', 'gold mic', 'trumpet', 'pulpit', 'worship'],
     preferredPackIds: [
       'nb3-nigeria-church-gospel-2027',
+      'nb3-birds-raptors-wildlife-2027',
       'nb3-hum27-church-faith-speakers',
       'nb3-mascots-holidays-celebration-2027',
     ],
@@ -128,6 +147,7 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
       'nb3-mascots-commerce-pets-2027',
       'nb3-mascots-african-global-2027',
       'nb3-food-cafe-2027',
+      'nb3-fish-ocean-predators-freshwater-2027',
       'nb3-nigeria-brands-qsr-2027',
       'simready-cafe-food',
       'nb3-hum27-food-chefs-hospitality',

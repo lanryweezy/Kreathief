@@ -12,7 +12,7 @@ import { ErrorBoundary } from '../../../components/ErrorBoundary';
 import { getTrustedClientIp } from '../../../api/_rateLimit';
 
 describe('Landing headline + SpinningGlobe3D, ModalWrapper, ErrorBoundary & Static Invariants', () => {
-  it('renders Testimonials headline "Loved by designers across the globe." with SpinningGlobe3D canvas', () => {
+  it('renders Testimonials honest deliverables headline with SpinningGlobe3D canvas', () => {
     render(
       <MemoryRouter>
         <Testimonials />
@@ -20,8 +20,8 @@ describe('Landing headline + SpinningGlobe3D, ModalWrapper, ErrorBoundary & Stat
     );
 
     const heading = screen.getByRole('heading', { level: 2 });
-    expect(heading.textContent).toContain('Loved by designers');
-    expect(heading.textContent).toContain('across the globe.');
+    expect(heading.textContent).toContain('Real deliverables.');
+    expect(heading.textContent).toContain('Zero flat AI lock-in.');
     expect(screen.getByTestId('spinning-globe-3d')).toBeInTheDocument();
   });
 

@@ -162,9 +162,12 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
 
     // Split viewport filtering (independent of hoveredLayerId) from MAX_DOM_LAYERS capping
     // so pointer hover never re-filters the layer list on standard (<300 layer) artboards.
+    // Only defer rendering of a layer with groupId when its parent group container actually
+    // exists in layerMap; otherwise orphan/logical groupIds (e.g. AI CTA groups) would vanish
+    // from the live canvas while remaining visible in StaticLayerRenderer (QA-BUG-006).
     const filteredLayers = React.useMemo(() => {
       return effectiveLayers.filter((l) => {
-        if (l.groupId) {
+        if (l.groupId && layerMap.has(l.groupId)) {
           return false;
         }
         if (l.visible === false) {
@@ -175,7 +178,7 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
         }
         return true;
       });
-    }, [effectiveLayers, viewportBounds, zoom, selectedSet]);
+    }, [effectiveLayers, layerMap, viewportBounds, zoom, selectedSet]);
 
     const visibleLayers = React.useMemo(() => {
       if (filteredLayers.length <= MAX_DOM_LAYERS) {

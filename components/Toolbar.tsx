@@ -5,6 +5,7 @@ import { NavTab, TextLayer } from '../types';
 import { Icons } from '../constants';
 import { log } from '../utils/log';
 import { computeTidyUpPositions } from '../utils/tidyUpLayout';
+import { isBooleanCapableLayer } from '../utils/booleanOperations';
 
 // Modular Sub-components
 import { Divider, IconButton } from './toolbar/ToolbarShared';
@@ -149,21 +150,20 @@ export const Toolbar = React.memo(
                 {(selectedLayerIds || []).length}
               </span>
 
-              {/* Boolean Operations for Multi-Path Selection */}
-              {selectedLayers.length >= 2 &&
-                selectedLayers.every((l) => (l as any).type === 'path' || (l as any).vectorPath) && (
-                  <>
-                    <VectorTools
-                      layer={selectedLayer!}
-                      handleUpdateLayer={handleUpdateLayer}
-                      onCompletePath={onCompletePath}
-                      onBooleanOperation={onBooleanOperation}
-                      onBooleanHover={onBooleanHover}
-                      documentColors={documentColors}
-                    />
-                    <Divider />
-                  </>
-                )}
+              {/* Boolean Operations for Multi-Shape & Multi-Path Selection */}
+              {selectedLayers.length >= 2 && selectedLayers.every((l) => isBooleanCapableLayer(l as any)) && (
+                <>
+                  <VectorTools
+                    layer={selectedLayer!}
+                    handleUpdateLayer={handleUpdateLayer}
+                    onCompletePath={onCompletePath}
+                    onBooleanOperation={onBooleanOperation}
+                    onBooleanHover={onBooleanHover}
+                    documentColors={documentColors}
+                  />
+                  <Divider />
+                </>
+              )}
 
               <div className="flex bg-black/35 rounded-lg border border-white/10 p-0.5 gap-0.5">
                 <IconButton onClick={() => onAlignLayers?.('left')} title="Align Left (Alt+1)" aria-label="Align Left">

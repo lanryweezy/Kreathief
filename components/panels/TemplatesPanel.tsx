@@ -40,6 +40,9 @@ const DESIGN_CATEGORIES = [
     icon: Icons.Magic,
     color: 'bg-white/[0.1]',
   },
+  { id: 'New Year 2027', label: 'New Year 2027', icon: Icons.Sparkles, color: 'bg-white/[0.1]' },
+  { id: 'Anti-Slop 2027', label: 'Anti-Slop 2027', icon: Icons.Scissors, color: 'bg-white/[0.1]' },
+  { id: 'Album Art & Music', label: 'Album Art & Music', icon: Icons.Disc, color: 'bg-white/[0.1]' },
   { id: 'African Market', label: 'African Market', icon: Icons.Globe, color: 'bg-white/[0.1]' },
   { id: 'Church & Gospel', label: 'Church & Gospel', icon: Icons.Sparkles, color: 'bg-white/[0.1]' },
   { id: 'Club & Nightlife', label: 'Club & Nightlife', icon: Icons.Sparkles, color: 'bg-white/[0.1]' },
@@ -360,25 +363,35 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                                 });
                               }
                             }}
-                            className={`cursor-pointer group relative rounded-xl overflow-hidden bg-[#0E0F13] border border-white/[0.1] hover:border-white/45 transition-all shadow-lg text-left ${
-                              isWide ? 'col-span-2 aspect-video' : isPortrait ? 'aspect-[4/5]' : 'aspect-square'
+                            className={`cursor-pointer group relative rounded-xl overflow-hidden bg-[#101116] border border-white/[0.1] hover:border-amber-300/60 hover:-translate-y-0.5 transition-all duration-200 shadow-lg text-left flex flex-col ${
+                              isWide ? 'col-span-2' : ''
                             }`}
                           >
-                            <TemplatePreview
-                              template={tmpl}
-                              containerWidth={isWide ? 316 : 154}
-                              containerHeight={isWide ? 178 : isPortrait ? 192 : 154}
-                              className="w-full h-full"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
-                            {(tmpl.state?.artboards?.length || 1) > 1 && (
-                              <div className="absolute top-1.5 right-1.5 pointer-events-none">
-                                <span className="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 text-[8px] font-black uppercase tracking-wider text-amber-300 shadow">
-                                  {tmpl.state.artboards?.length} SLIDES
+                            <div
+                              className={`relative w-full overflow-hidden bg-[#0A0B0F] ${
+                                isWide ? 'aspect-video' : isPortrait ? 'aspect-[4/5]' : 'aspect-square'
+                              }`}
+                            >
+                              <TemplatePreview
+                                template={tmpl}
+                                containerWidth={isWide ? 316 : 154}
+                                containerHeight={isWide ? 178 : isPortrait ? 192 : 154}
+                                className="w-full h-full transition-transform duration-300 group-hover:scale-[1.03]"
+                              />
+                              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <span className="px-2.5 py-1 rounded-full bg-white text-black text-[9.5px] font-black uppercase tracking-wider shadow-lg">
+                                  Use Template
                                 </span>
                               </div>
-                            )}
-                            <div className="absolute bottom-0 left-0 right-0 p-2 flex flex-col gap-0.5">
+                              {(tmpl.state?.artboards?.length || 1) > 1 && (
+                                <div className="absolute top-1.5 right-1.5 pointer-events-none">
+                                  <span className="px-1.5 py-0.5 rounded bg-black/85 border border-white/20 text-[8px] font-black uppercase tracking-wider text-amber-300 shadow">
+                                    {tmpl.state.artboards?.length} SLIDES
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            <div className="px-2 py-1.5 bg-[#12131A] border-t border-white/[0.06] flex flex-col gap-0.5">
                               <span className="font-semibold text-[10.5px] leading-tight text-white truncate">
                                 {tmpl.name}
                               </span>
@@ -386,10 +399,28 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                                 <span className="text-[9px] font-mono text-zinc-400">
                                   {tmpl.size.width}x{tmpl.size.height}
                                 </span>
-                                {(tmpl.id.startsWith('mp-') || tmpl.id.startsWith('flagship_')) && (
-                                  <span className="px-1 py-0.2 rounded bg-white/12 text-[7.5px] font-bold uppercase tracking-wider text-zinc-200">
-                                    STUDIO
+                                {tmpl.id.startsWith('ny27-') ? (
+                                  <span className="px-1.5 py-0.2 rounded bg-yellow-400/20 border border-yellow-400/50 text-[7.5px] font-black uppercase tracking-wider text-yellow-200">
+                                    2027 NYE
                                   </span>
+                                ) : tmpl.id.startsWith('spot27-') ? (
+                                  <span className="px-1.5 py-0.2 rounded bg-amber-400/20 border border-amber-400/40 text-[7.5px] font-black uppercase tracking-wider text-amber-300">
+                                    2027
+                                  </span>
+                                ) : tmpl.id.startsWith('as27-') ? (
+                                  <span className="px-1.5 py-0.2 rounded bg-orange-400/20 border border-orange-400/40 text-[7.5px] font-black uppercase tracking-wider text-orange-200">
+                                    ANTI-SLOP
+                                  </span>
+                                ) : tmpl.id.startsWith('alb27-') ? (
+                                  <span className="px-1.5 py-0.2 rounded bg-fuchsia-400/20 border border-fuchsia-400/40 text-[7.5px] font-black uppercase tracking-wider text-fuchsia-200">
+                                    ALBUM
+                                  </span>
+                                ) : (
+                                  (tmpl.id.startsWith('mp-') || tmpl.id.startsWith('flagship_')) && (
+                                    <span className="px-1 py-0.2 rounded bg-white/10 text-[7.5px] font-bold uppercase tracking-wider text-zinc-200">
+                                      STUDIO
+                                    </span>
+                                  )
                                 )}
                               </div>
                             </div>

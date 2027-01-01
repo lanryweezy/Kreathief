@@ -112,6 +112,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
     <div className="relative">
       <button
         ref={buttonRef}
+        data-testid="canvas-size-picker-btn"
         onClick={handleToggleOpen}
         className="flex items-center gap-2 px-3 py-1.5 bg-surface-dark-3 border border-gray-700 rounded hover:border-brand-600 transition-all group"
       >
@@ -131,7 +132,10 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
       </button>
 
       <Dropdown anchorRef={buttonRef} isOpen={isOpen} onClose={() => setIsOpen(false)} align="left">
-        <div className="w-80 bg-surface-dark-2 border border-gray-700 rounded-xl shadow-2xl p-1.5 animate-fadeIn overflow-hidden flex flex-col">
+        <div
+          data-testid="canvas-size-picker-dropdown"
+          className="w-80 bg-surface-dark-2 border border-gray-700 rounded-xl shadow-2xl p-1.5 animate-fadeIn overflow-hidden flex flex-col"
+        >
           {/* Mode Switcher */}
           <div className="grid grid-cols-2 gap-1 p-1 bg-black/30 rounded-lg mb-2">
             <button
@@ -164,6 +168,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                 </div>
                 <button
                   type="button"
+                  data-testid="canvas-size-smart-reflow-toggle"
                   onClick={() => setSmartReflow((prev) => !prev)}
                   aria-pressed={smartReflow}
                   className={`px-2 py-1 rounded text-[10px] font-black uppercase tracking-wider transition-colors ${
@@ -259,6 +264,7 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
                         <button
                           key={preset.id}
                           type="button"
+                          data-testid={`canvas-size-preset-${preset.id}`}
                           onClick={() => handleResizeApply(preset.width, preset.height, preset.name)}
                           className={`w-full text-left px-3 py-2 rounded flex items-center justify-between group transition-colors ${
                             currentSize.width === preset.width && currentSize.height === preset.height

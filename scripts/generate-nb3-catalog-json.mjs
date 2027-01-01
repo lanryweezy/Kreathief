@@ -32,7 +32,7 @@ await esbuild.build({
 
 const mod = await import(`${pathToFileURL(tmpOutFile).href}?t=${Date.now()}`);
 const payload = {
-  version: 4,
+  version: 6,
   packs: mod.NB3_2026_TREND_PACKS || [],
   christmasAssets: mod.NB3_CHRISTMAS_3D_ASSETS || [],
   studioProps: mod.NB3_STUDIO_3D_PROPS || [],

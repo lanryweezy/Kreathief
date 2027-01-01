@@ -50,6 +50,7 @@ export const Interactive3DPropsSection: React.FC<Interactive3DPropsSectionProps>
   const [viewMode, setViewMode] = useState<'360' | 'angles'>('360');
   const [autoContactShadow, setAutoContactShadow] = useState<boolean>(true);
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
+  const [loadedThumbIds, setLoadedThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let mounted = true;
@@ -372,22 +373,29 @@ export const Interactive3DPropsSection: React.FC<Interactive3DPropsSectionProps>
                       360°
                     </span>
                   )}
-                  <div className="w-full aspect-square rounded-lg bg-[#111115] flex items-center justify-center p-1.5 overflow-hidden">
-                    {failedThumbIds[obj.id] ? (
-                      <div className="flex flex-col items-center justify-center gap-1 text-zinc-400">
-                        <Icons.Box className="w-6 h-6 text-zinc-500 group-hover:text-zinc-200 transition-colors" />
-                        <span className="text-[8px] font-mono uppercase tracking-wider text-zinc-500">
-                          {obj.hasGlb ? 'GLB 3D' : '3D PROP'}
+                  <div className="relative w-full aspect-square rounded-lg bg-[#16161C] border border-white/[0.06] flex items-center justify-center p-1.5 overflow-hidden">
+                    {(!preview.thumbUrl || failedThumbIds[obj.id] || !loadedThumbIds[obj.id]) && (
+                      <div
+                        data-testid={`simready-fallback-${obj.id}`}
+                        className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-zinc-400 pointer-events-none"
+                      >
+                        <Icons.Box className="w-6 h-6 text-zinc-400 group-hover:text-zinc-200 transition-colors" />
+                        <span className="text-[8px] font-mono uppercase tracking-wider text-zinc-400">
+                          {obj.hasGlb ? '360 GLB' : '3D PROP'}
                         </span>
                       </div>
-                    ) : (
+                    )}
+                    {preview.thumbUrl && !failedThumbIds[obj.id] && (
                       <img
                         src={preview.thumbUrl}
                         alt={obj.name}
                         loading="lazy"
                         referrerPolicy="no-referrer"
+                        onLoad={() => setLoadedThumbIds((prev) => (prev[obj.id] ? prev : { ...prev, [obj.id]: true }))}
                         onError={() => setFailedThumbIds((prev) => (prev[obj.id] ? prev : { ...prev, [obj.id]: true }))}
-                        className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                        className={`relative z-10 w-full h-full object-contain group-hover:scale-105 transition-all ${
+                          loadedThumbIds[obj.id] ? 'opacity-100' : 'opacity-0'
+                        }`}
                       />
                     )}
                   </div>

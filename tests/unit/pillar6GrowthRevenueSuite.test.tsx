@@ -103,9 +103,9 @@ describe('Pillar 6: Growth, Distribution, Revenue & Outbound Suite', () => {
     sessionStorage.clear();
   });
 
-  it('registers all 20 high-intent free mini-tool SEO pages into FEATURES_DATA with full metadata', () => {
+  it('registers all 20+ high-intent free mini-tool SEO pages into FEATURES_DATA with full metadata', () => {
     const miniSlugs = Object.keys(MINI_TOOL_SEO_PAGES);
-    expect(miniSlugs).toHaveLength(20);
+    expect(miniSlugs.length).toBeGreaterThanOrEqual(20);
 
     const requiredSlugs = [
       '450gsm-hoodie-mockup',

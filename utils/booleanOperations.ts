@@ -248,15 +248,154 @@ export function getBooleanOperation(type: BooleanOperationType): BooleanOperatio
   return booleanOperationStrategies.get(type);
 }
 
+const BOOLEAN_GEOMETRIC_TYPES = new Set([
+  'path',
+  'rectangle',
+  'circle',
+  'triangle',
+  'star',
+  'polygon',
+  'hexagon',
+  'pentagon',
+  'diamond',
+  'arrow',
+]);
+
+export function isBooleanCapableLayer(layer: {
+  type?: string;
+  pathData?: string;
+  vectorPath?: VectorPath;
+  width?: number;
+  height?: number;
+}): boolean {
+  if (!layer) {
+    return false;
+  }
+  if (layer.type === 'path' || Boolean(layer.pathData) || Boolean(layer.vectorPath)) {
+    return true;
+  }
+  return Boolean(
+    layer.type && BOOLEAN_GEOMETRIC_TYPES.has(layer.type) && (layer.width || 0) > 0 && (layer.height || 0) > 0
+  );
+}
+
 /**
- * Canonical boolean operation across path LAYERS.
+ * Converts a path or primitive geometric shape layer into a local-space VectorPath
+ * so boolean operations work seamlessly on rectangles, circles, polygons, stars, and paths.
+ */
+export function layerToLocalVectorPath(layer: {
+  type?: string;
+  width?: number;
+  height?: number;
+  pathData?: string;
+  vectorPath?: VectorPath;
+}): VectorPath | null {
+  if (layer.pathData) {
+    const parsed = VectorUtils.parsePath(layer.pathData);
+    if (parsed && parsed.points.length > 0) {
+      return parsed;
+    }
+  }
+  if (layer.vectorPath && layer.vectorPath.points.length > 0) {
+    return layer.vectorPath;
+  }
+
+  const w = Math.max(1, Number(layer.width) || 100);
+  const h = Math.max(1, Number(layer.height) || 100);
+  const mkPt = (x: number, y: number, idx: number) => ({
+    id: `shape_pt_${idx}`,
+    x,
+    y,
+    type: 'corner' as const,
+  });
+
+  switch (layer.type) {
+    case 'rectangle':
+      return {
+        isClosed: true,
+        points: [mkPt(0, 0, 0), mkPt(w, 0, 1), mkPt(w, h, 2), mkPt(0, h, 3)],
+      };
+    case 'circle': {
+      const steps = 24;
+      const rx = w / 2;
+      const ry = h / 2;
+      const pts = [];
+      for (let i = 0; i < steps; i++) {
+        const angle = (i / steps) * Math.PI * 2;
+        pts.push(mkPt(rx + Math.cos(angle) * rx, ry + Math.sin(angle) * ry, i));
+      }
+      return { isClosed: true, points: pts };
+    }
+    case 'triangle':
+      return {
+        isClosed: true,
+        points: [mkPt(w / 2, 0, 0), mkPt(w, h, 1), mkPt(0, h, 2)],
+      };
+    case 'diamond':
+      return {
+        isClosed: true,
+        points: [mkPt(w / 2, 0, 0), mkPt(w, h / 2, 1), mkPt(w / 2, h, 2), mkPt(0, h / 2, 3)],
+      };
+    case 'pentagon':
+    case 'hexagon':
+    case 'polygon': {
+      const sides = layer.type === 'pentagon' ? 5 : 6;
+      const rx = w / 2;
+      const ry = h / 2;
+      const pts = [];
+      for (let i = 0; i < sides; i++) {
+        const angle = -Math.PI / 2 + (i / sides) * Math.PI * 2;
+        pts.push(mkPt(rx + Math.cos(angle) * rx, ry + Math.sin(angle) * ry, i));
+      }
+      return { isClosed: true, points: pts };
+    }
+    case 'star': {
+      const spikes = 5;
+      const rx = w / 2;
+      const ry = h / 2;
+      const pts = [];
+      for (let i = 0; i < spikes * 2; i++) {
+        const angle = -Math.PI / 2 + (i / (spikes * 2)) * Math.PI * 2;
+        const factor = i % 2 === 0 ? 1 : 0.45;
+        pts.push(mkPt(rx + Math.cos(angle) * rx * factor, ry + Math.sin(angle) * ry * factor, i));
+      }
+      return { isClosed: true, points: pts };
+    }
+    case 'arrow':
+      return {
+        isClosed: true,
+        points: [
+          mkPt(0, h * 0.3, 0),
+          mkPt(w * 0.6, h * 0.3, 1),
+          mkPt(w * 0.6, 0, 2),
+          mkPt(w, h * 0.5, 3),
+          mkPt(w * 0.6, h, 4),
+          mkPt(w * 0.6, h * 0.7, 5),
+          mkPt(0, h * 0.7, 6),
+        ],
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Canonical boolean operation across path and geometric shape LAYERS.
  * Translates each layer's local path into global canvas coordinates before
  * combining, then rebases the result onto fresh bounds. All boolean call
  * sites (toolbar, vector panel, shape popover) must go through this to get
  * identical results.
  */
 export function performBooleanOnLayers(
-  layers: Array<{ x: number; y: number; pathData?: string; vectorPath?: VectorPath }>,
+  layers: Array<{
+    type?: string;
+    x: number;
+    y: number;
+    width?: number;
+    height?: number;
+    pathData?: string;
+    vectorPath?: VectorPath;
+  }>,
   operation: BooleanOperationType
 ): BooleanLayerResult | null {
   if (layers.length < 2) {
@@ -265,7 +404,7 @@ export function performBooleanOnLayers(
 
   const globalPaths: VectorPath[] = [];
   for (const layer of layers) {
-    const path = layer.pathData ? VectorUtils.parsePath(layer.pathData) : layer.vectorPath;
+    const path = layerToLocalVectorPath(layer);
     if (!path || path.points.length === 0) {
       return null;
     }

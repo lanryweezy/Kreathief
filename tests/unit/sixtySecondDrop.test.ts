@@ -55,7 +55,8 @@ describe('60-Second Drop Architecture Verification', () => {
       activeLayerCount: 4,
       canvasSize: { width: 1080, height: 1350 },
     });
-    expect(fxRoute.decision).toBe('in_place_transform');
+    expect(fxRoute.decision).toBe('text_effects_agent');
+    expect(fxRoute.source).toBe('local_fast_kernel');
   });
 
   it('generates an editable Speculative Layout Skeleton in < 20ms with RemixFacetControls', () => {

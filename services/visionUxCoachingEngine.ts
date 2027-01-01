@@ -904,7 +904,7 @@ export function runSeniorArtDirectorCritique(artboard: Artboard): DesignCritique
   }
 
   const lines = [
-    `Senior Art Director Critique (${rubric.overallScore}/100 — Hierarchy ${rubric.dimensions.hierarchy}/10, Contrast ${rubric.dimensions.contrast}/10, Alignment ${rubric.dimensions.alignment}/10, Balance ${rubric.dimensions.balance}/10, Impact ${rubric.dimensions.visualImpact}/10):`,
+    `Automatic Design Check (${rubric.overallScore}/100 — Hierarchy ${rubric.dimensions.hierarchy}/10, Contrast ${rubric.dimensions.contrast}/10, Alignment ${rubric.dimensions.alignment}/10, Balance ${rubric.dimensions.balance}/10, Impact ${rubric.dimensions.visualImpact}/10):`,
     ...weaknesses.map(
       (w) =>
         `${w.rank}. [${w.dimension.toUpperCase()}] "${w.layerName}" at (${w.coordinates.x}, ${w.coordinates.y}): ${w.diagnosis}`
@@ -913,7 +913,7 @@ export function runSeniorArtDirectorCritique(artboard: Artboard): DesignCritique
 
   const fixAllChip: ChatQuickReply = {
     label: `Fix All ${weaknesses.length}`,
-    prompt: 'Apply all 3 Senior Art Director critique fixes now.',
+    prompt: 'Apply all 3 automatic layout fixes now.',
   };
 
   return {

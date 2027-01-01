@@ -1,4 +1,8 @@
 import { CanvasSize, Artboard, Project } from '../types';
+import { SPOTLIGHT_2027_TEMPLATES } from './spotlight2027Templates';
+import { NEW_YEAR_2027_TEMPLATES } from './newYear2027Templates';
+import { ANTI_SLOP_2027_TEMPLATES } from './antiSlop2027Templates';
+import { ALBUM_ART_TEMPLATES_2027 } from './albumArtTemplates2027';
 import { MASTERPIECE_TEMPLATES } from './masterpieceTemplates';
 import { FLAGSHIP_STUDIO_TEMPLATES } from './flagshipTemplates';
 import { CHRISTMAS_TEMPLATES } from './christmasTemplates';
@@ -30,6 +34,9 @@ export interface StarterTemplate {
   name: string;
   category:
     | 'Studio Masterpieces'
+    | 'New Year 2027'
+    | 'Anti-Slop 2027'
+    | 'Album Art & Music'
     | 'Social'
     | 'Video'
     | 'Business'
@@ -53,6 +60,10 @@ export interface StarterTemplate {
  *   with clean typographic hierarchy, verified zero text overlaps, and zero clipart placeholders.
  */
 export const STARTER_TEMPLATES: StarterTemplate[] = [
+  ...NEW_YEAR_2027_TEMPLATES,
+  ...SPOTLIGHT_2027_TEMPLATES,
+  ...ANTI_SLOP_2027_TEMPLATES,
+  ...ALBUM_ART_TEMPLATES_2027,
   ...MASTERPIECE_TEMPLATES,
   ...FLAGSHIP_STUDIO_TEMPLATES,
   ...CHURCH_TEMPLATES,

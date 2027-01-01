@@ -11,7 +11,13 @@ import type { Layer, ShapeLayer, TextLayer } from '../types';
  *   4. Vox Collage + Arrow
  */
 
-export type MotionRecipeId = 'one-container-morph' | 'curved-cursor-click' | 'exact-ring-gauge' | 'vox-collage-arrow';
+export type MotionRecipeId =
+  | 'one-container-morph'
+  | 'curved-cursor-click'
+  | 'exact-ring-gauge'
+  | 'vox-collage-arrow'
+  | 'ny2027-midnight-countdown-drop'
+  | 'ny2027-pop-kinetic-reveal';
 
 export interface MotionRecipeDefinition {
   id: MotionRecipeId;
@@ -44,6 +50,18 @@ export const MOTION_RECIPES: ReadonlyArray<MotionRecipeDefinition> = [
     name: 'Vox Collage + Arrow',
     tag: 'EDITORIAL',
     description: 'Paper-cutout frame, highlight rule, and curved vector arrow pointing to the callout.',
+  },
+  {
+    id: 'ny2027-midnight-countdown-drop',
+    name: '2027 Midnight Countdown Drop',
+    tag: 'NEW YEAR',
+    description: 'Gold Art Deco ring, 00:00 ticker badge, and elastic 2027 midnight celebration reveal.',
+  },
+  {
+    id: 'ny2027-pop-kinetic-reveal',
+    name: '2027 Pop Yellow-Cobalt Burst',
+    tag: '2027 LAB',
+    description: 'Thick-outlined pop card, animated starburst vector, and spring-physics HAPPY 2027 kinetic headline.',
   },
 ];
 
@@ -496,6 +514,199 @@ export function buildMotionRecipeLayers(recipeId: MotionRecipeId, canvasWidth = 
         },
       };
       return [paper, highlight, note, arrow];
+    }
+
+    case 'ny2027-midnight-countdown-drop': {
+      const ringSize = Math.round(520 * scale);
+      const rx = cx - Math.round(ringSize / 2);
+      const ry = cy - Math.round(ringSize / 2);
+      const ring: ShapeLayer = {
+        id: uid('recipe_ny27_ring'),
+        type: 'circle',
+        name: '2027 Gold Countdown Ring',
+        x: rx,
+        y: ry,
+        width: ringSize,
+        height: ringSize,
+        rotation: 0,
+        opacity: 1,
+        color: 'transparent',
+        cornerRadius: 0,
+        stroke: { color: '#D4AF37', width: Math.max(3, Math.round(5 * scale)) },
+        visible: true,
+        locked: false,
+        animation: {
+          type: 'zoom',
+          duration: 0.72,
+          delay: 0.05,
+          easing: 'expo-out',
+          cubicBezier: [0.16, 1, 0.3, 1],
+          iterationCount: 1,
+        },
+      };
+      const ticker: TextLayer = {
+        id: uid('recipe_ny27_ticker'),
+        type: 'text',
+        name: 'Midnight Ticker',
+        text: '00:00:00  •  JAN 01',
+        x: cx - Math.round(220 * scale),
+        y: cy - Math.round(118 * scale),
+        width: Math.round(440 * scale),
+        height: Math.round(36 * scale),
+        rotation: 0,
+        opacity: 1,
+        fontFamily: 'IBM Plex Mono',
+        fontSize: Math.round(24 * scale),
+        fontWeight: '700',
+        fontStyle: 'normal',
+        textDecoration: 'none',
+        textTransform: 'uppercase',
+        color: '#FDE68A',
+        letterSpacing: 4,
+        lineHeight: 1.2,
+        textAlign: 'center',
+        visible: true,
+        locked: false,
+        animation: { type: 'fade', duration: 0.4, delay: 0.18, easing: 'ease-out', iterationCount: 1 },
+      };
+      const year: TextLayer = {
+        id: uid('recipe_ny27_year'),
+        type: 'text',
+        name: '2027 Hero Year',
+        text: '2027',
+        x: cx - Math.round(280 * scale),
+        y: cy - Math.round(68 * scale),
+        width: Math.round(560 * scale),
+        height: Math.round(170 * scale),
+        rotation: 0,
+        opacity: 1,
+        fontFamily: 'Cinzel',
+        fontSize: Math.round(142 * scale),
+        fontWeight: '900',
+        fontStyle: 'normal',
+        textDecoration: 'none',
+        textTransform: 'uppercase',
+        color: '#FFFFFF',
+        letterSpacing: 8,
+        lineHeight: 1.0,
+        textAlign: 'center',
+        visible: true,
+        locked: false,
+        animation: {
+          type: 'bounce',
+          duration: 0.78,
+          delay: 0.26,
+          easing: 'spring',
+          iterationCount: 1,
+        },
+      };
+      const sub: TextLayer = {
+        id: uid('recipe_ny27_sub'),
+        type: 'text',
+        name: 'New Year Greeting',
+        text: 'HAPPY NEW YEAR',
+        x: cx - Math.round(240 * scale),
+        y: cy + Math.round(108 * scale),
+        width: Math.round(480 * scale),
+        height: Math.round(40 * scale),
+        rotation: 0,
+        opacity: 1,
+        fontFamily: 'Space Grotesk',
+        fontSize: Math.round(28 * scale),
+        fontWeight: '800',
+        fontStyle: 'normal',
+        textDecoration: 'none',
+        textTransform: 'uppercase',
+        color: '#FACC15',
+        letterSpacing: 6,
+        lineHeight: 1.2,
+        textAlign: 'center',
+        visible: true,
+        locked: false,
+        animation: {
+          type: 'slide',
+          direction: 'up',
+          duration: 0.52,
+          delay: 0.42,
+          easing: 'expo-out',
+          iterationCount: 1,
+        },
+      };
+      return [ring, ticker, year, sub];
+    }
+
+    case 'ny2027-pop-kinetic-reveal': {
+      const cardW = Math.round(640 * scale);
+      const cardH = Math.round(310 * scale);
+      const bx = cx - Math.round(cardW / 2);
+      const by = cy - Math.round(cardH / 2);
+      const shadowPlate: ShapeLayer = {
+        id: uid('recipe_pop27_plate'),
+        type: 'rectangle',
+        name: 'Cobalt Offset Plate',
+        x: bx + Math.round(14 * scale),
+        y: by + Math.round(14 * scale),
+        width: cardW,
+        height: cardH,
+        rotation: -2,
+        opacity: 1,
+        color: '#1D4ED8',
+        cornerRadius: Math.round(24 * scale),
+        stroke: { color: '#09090B', width: 5 },
+        visible: true,
+        locked: false,
+        animation: {
+          type: 'slide',
+          direction: 'right',
+          duration: 0.5,
+          delay: 0.05,
+          easing: 'expo-out',
+          iterationCount: 1,
+        },
+      };
+      const yellowCard: ShapeLayer = {
+        id: uid('recipe_pop27_card'),
+        type: 'rectangle',
+        name: 'Pop Yellow Card',
+        x: bx,
+        y: by,
+        width: cardW,
+        height: cardH,
+        rotation: -2,
+        opacity: 1,
+        color: '#FACC15',
+        cornerRadius: Math.round(24 * scale),
+        stroke: { color: '#09090B', width: 6 },
+        visible: true,
+        locked: false,
+        animation: { type: 'zoom', duration: 0.58, delay: 0.12, easing: 'back-out', iterationCount: 1 },
+      };
+      const label: TextLayer = {
+        id: uid('recipe_pop27_text'),
+        type: 'text',
+        name: 'Pop 2027 Headline',
+        text: 'HAPPY 2027!',
+        x: bx + Math.round(24 * scale),
+        y: by + Math.round(88 * scale),
+        width: cardW - Math.round(48 * scale),
+        height: Math.round(130 * scale),
+        rotation: -2,
+        opacity: 1,
+        fontFamily: 'Anton',
+        fontSize: Math.round(108 * scale),
+        fontWeight: '900',
+        fontStyle: 'normal',
+        textDecoration: 'none',
+        textTransform: 'uppercase',
+        color: '#09090B',
+        letterSpacing: 2,
+        lineHeight: 1.0,
+        textAlign: 'center',
+        visible: true,
+        locked: false,
+        animation: { type: 'bounce', duration: 0.68, delay: 0.28, easing: 'spring', iterationCount: 1 },
+      };
+      return [shadowPlate, yellowCard, label];
     }
   }
 }

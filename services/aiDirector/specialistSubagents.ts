@@ -10,6 +10,7 @@
  */
 
 import type { Artboard, Layer, TextLayer } from '../../types';
+import { AI_MODEL_ROLES } from '../../config/aiModelRegistry';
 import { computeSafeZoneBounds } from '../agentSuperpowers';
 import { collectAgentDesignViolations, countHardViolations } from './agentDesignLint';
 import { estimateTextHeight, resolveBackdropForText, wcagContrastRatio } from './postGenerationCritic';
@@ -83,15 +84,15 @@ export interface SpecialistOrchestrationResult {
 export function selectIndependentJudgeModel(generatorModel?: string | null): string {
   const gen = String(generatorModel || '').toLowerCase();
   if (gen.startsWith('google/') || gen.includes('gemini')) {
-    return 'anthropic/claude-sonnet-5.6';
+    return AI_MODEL_ROLES.reasoning;
   }
   if (gen.startsWith('anthropic/') || gen.includes('claude')) {
-    return 'google/gemini-3.8-flash';
+    return AI_MODEL_ROLES.vision;
   }
   if (gen.startsWith('openai/') || gen.includes('gpt')) {
-    return 'google/gemini-3.8-flash';
+    return AI_MODEL_ROLES.vision;
   }
-  return 'google/gemini-3.8-flash';
+  return AI_MODEL_ROLES.vision;
 }
 
 function inferVoiceFromBrief(prompt: string, rules?: StudioRules | null): StudioBrandVoice {

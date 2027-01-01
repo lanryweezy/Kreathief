@@ -1,40 +1,43 @@
-# Kreathief — Editable AI Design, 12-Angle Static Ad Batch, 450GSM Mockup & MCP Studio
+# Kreathief — Editable AI Design, 12-Angle Static Ad Batch, CorelDRAW Print Alternative & MCP Studio
 
-> Kreathief is a browser-based creative studio built for founders, streetwear brands, performance marketers, and AI agent teams. Unlike flat AI image generators, every poster, 12-angle Meta/IG static ad batch, 450GSM hoodie mockup, and Motion.md launch film stays 100% editable as real layers — with free 4K PNG, SVG, layered PSD, and 300 DPI CMYK print-ready PDF exports and zero watermarks.
+> Kreathief is a browser-based creative production studio built in Lagos for DTC e-commerce brands, agencies, commercial print shops, streetwear labels, and AI agent teams. Unlike flat AI image generators, every poster, 12-angle Meta/IG static ad batch, 450GSM hoodie mockup, vector design, and Motion.md launch film stays 100% editable as real layers — with free 4K PNG, live SVG, layered PSD, and 300 DPI FOGRA39 CMYK print-ready PDF exports and zero watermarks.
 
-## Connect AI Agents (Remote MCP Server — Bot #5 Creative Designer)
-- **Live Streamable HTTP MCP Endpoint:** `https://www.kreathief.com/api/mcp` (JSON-RPC 2.0, MCP spec `2025-03-26`, 30 live tools, 16 slash skills, 4 resources).
-- **MCP Setup & 1-Click Skills Directory:** [https://www.kreathief.com/mcp](https://www.kreathief.com/mcp)
+## Connect AI Agents (ChatGPT, Claude, Codex, Cursor — Remote MCP Server)
+- **Workflow:** Describe your campaign in ChatGPT, Claude, Codex, or Cursor -> Kreathief MCP builds real editable multi-layer artboards and runs automatic overlap/contrast checks -> click `open_in_studio` to open the live canvas in Kreathief for finishing touches and PSD/CMYK export.
+- **Live Streamable HTTP MCP Endpoint:** `https://www.kreathief.com/api/mcp` (JSON-RPC 2.0, 30 live tools, 16 slash skills, 4 resources).
+- **Interactive MCP Setup & Skills Directory:** [https://www.kreathief.com/mcp](https://www.kreathief.com/mcp)
 - **Claude Code Install (1 command):** `claude mcp add --transport http kreathief https://www.kreathief.com/api/mcp`
-- **Role in 6-Bot AI Marketing Teams:** Plug Kreathief MCP in as **Bot #5 (Creative Designer)** to call `generate_static_ad_batch`, `media_designer_generate_poster`, `generate_headline_variants`, `media_designer_generate_carousel`, `media_designer_brand_kit_mockups`, `critique_design`, `auto_fix_layout`, and `open_in_studio`.
+- **OpenAI Codex CLI Install (1 command):** `codex mcp add kreathief --url https://www.kreathief.com/api/mcp`
+- **ChatGPT Connector URL:** `https://www.kreathief.com/api/mcp`
+- **Core Agent Tools:** `generate_static_ad_batch`, `media_designer_generate_poster`, `generate_headline_variants`, `media_designer_generate_carousel`, `media_designer_brand_kit_mockups`, `critique_design`, `auto_fix_layout`, `export`, and `open_in_studio`.
 
-## Start Here (Live Proof, Benchmarks & Pricing)
-- [Official Homepage](https://www.kreathief.com/): Product overview and instant browser studio launch.
-- [Static Ad Batch Studio (12 Editable Meta/IG Ad Angles)](https://www.kreathief.com/editor?tool=ad-batch): Turn 1 product photo, headline, and price into 12 proven direct-response static ads across 4:5, 1:1, and 9:16 with 5 one-click visual styles, WCAG contrast checks, Meta Ads CSV, and ZIP export.
-- [1-Click Launch Drop (6-Piece Kit)](https://www.kreathief.com/editor?tool=launch-drop): Paste 1 URL or brief to generate a 16:9 Launch Film, 9:16 Vertical Reel, 4:5 Feed Post, X Header, Product Hunt Card, and 450GSM Merch Mockup.
+## High-Intent Entry Points & Vertical Solutions
+- [Official Homepage & Live Editable Demo](https://www.kreathief.com/): Interactive Flat-AI-vs-Editable-Layers demo, MCP workspace showcase, and instant browser studio launch.
+- [Static Ad Batch Studio (12 Editable Meta/IG Ad Angles)](https://www.kreathief.com/editor?tool=ad-batch): Turn 1 product photo, headline, and price (NGN, USD, GBP, EUR) into 12 proven direct-response static ads across 4:5, 1:1, and 9:16 with Meta Ads CSV and ZIP export.
+- [CorelDRAW Alternative Online & for Mac](https://www.kreathief.com/tools/coreldraw-alternative): Browser-native Pen Tool, multi-shape Vector Booleans (Union, Subtract, Intersect, Exclude), layered PSD, live SVG, and 300 DPI FOGRA39 CMYK PDF with bleed & crop marks. (Legacy `.cdr` files migrate cleanly by exporting once as `.svg` or `.pdf`.)
+- [For Commercial Print Shops & Branding Houses](https://www.kreathief.com/for/print-shops): Commercial flyer, roll-up banner, business card, and packaging prepress studio with Paystack NGN and Stripe billing.
+- [For E-Commerce & DTC Brands](https://www.kreathief.com/for/ecommerce-dtc): One product photo into a complete multi-format campaign.
+- [1-Click Launch Drop (6-Piece Kit)](https://www.kreathief.com/editor?tool=launch-drop): Paste 1 URL or brief to generate a coordinated 6-piece launch kit across 16:9, 9:16, 4:5, X Header, Product Hunt Card, and 450GSM Mockup.
 - [Pricing (Stripe USD/EUR + Paystack NGN)](https://www.kreathief.com/pricing): Starter is $0 forever (50 AI credits/mo, unlimited projects & Brand Kits, free 4K PNG, SVG, PSD, CMYK PDF, zero watermarks, full commercial rights). Studio Pro is $19/mo ($15/mo annual) or NGN 28,500/mo (NGN 23,750/mo annual). No-expiry rollover Credit Packs start at $5 (NGN 3,500).
-- [Live Model Benchmarks (Claude Opus 5.6 vs GPT-6.3 Astra)](https://www.kreathief.com/benchmarks): Real GUI design benchmark telemetry and visual comparisons.
-- [Product Showcase & Film Demo](https://www.kreathief.com/showcase): Watch real studio walkthroughs and downloadable MP4, Storyboard PNG, and Lottie JSON exports.
-- [Design Arena](https://www.kreathief.com/arena): Vote on blind head-to-head AI poster designs.
-- [Design Styles & Templates](https://www.kreathief.com/templates): Curated design styles, palettes, font pairings, and editable layouts.
-- [Workflow Node Studio](https://www.kreathief.com/node): Visual AI workflow nodes and repeatable studio pipeline templates.
-- [Compare Kreathief](https://www.kreathief.com/compare): Side-by-side comparisons against Canva, Placeit, Kittl, Photopea, and Adobe Express.
 
 ## Verified Core Capabilities
-- **300 Studio 3D Mascots + 1,100+ Cutouts:** Matte-vinyl blind-box 3D mascots across 12 packs (Tech & AI, Streetwear & Afro-Pop, Food & Coffee, Business & Finance, Fantasy & Esports, Lagos/Africa & World Culture, Holidays & Faith, Living Objects & Services, Sports & Champions, Music/DJ/Film & Arts, Science/Space & Medicine, Real Estate/Travel/Food & Living Props) — transparent 512x512 WebPs ready for commercial use.
+- **Pen Tool & Multi-Shape Vector Booleans:** Bezier path editing plus Union (Weld), Subtract (Trim), Intersect, and Exclude across geometric shapes and paths with live SVG export.
+- **Print-Ready 300 DPI CMYK PDF & Layered PSD:** Live FOGRA39 CMYK soft-proofing, 300 DPI preflight validation, trim boxes, bleed and crop marks, and non-flattened multi-layer PSD export free on Starter.
+- **300 Studio 3D Mascots + 1,100+ Transparent Cutouts:** Matte-vinyl 3D mascots and liquid-chrome Y2K cutouts ready for commercial campaigns.
 - **450GSM Heavyweight Streetwear Mockup Studio:** Acid-wash, raw 450GSM, and heather fleece flat-lays with multi-zone chest/sleeve/back placement and 300 DPI print preflight.
-- **Launch Video Remix & Motion.md Studio:** Turn any reference pacing or brief into editable multi-scene animations with H.264 MP4 and Lottie JSON export in the browser.
-- **Print-Ready 300 DPI CMYK PDF & Layered PSD:** Soft-proof FOGRA39 gamut shifts, configure bleed and crop marks, and export press-ready CMYK PDFs and layered PSDs free on Starter.
-- **Core Free Tool Pages:**
-  - [CMYK Print PDF Studio](https://www.kreathief.com/tools/cmyk-print-pdf)
-  - [Online PSD Editor](https://www.kreathief.com/tools/psd-editor-online)
-  - [Explode Image to Layers](https://www.kreathief.com/tools/explode-image-to-layers)
-  - [AI Background Remover](https://www.kreathief.com/tools/background-remover)
-  - [AI Magic Object Eraser](https://www.kreathief.com/tools/magic-eraser)
-  - [3D Mockup Generator](https://www.kreathief.com/tools/mockup-generator)
-  - [Smart Format Auto-Resize](https://www.kreathief.com/tools/smart-resize)
-  - [Church & Club Flyer Maker](https://www.kreathief.com/tools/church-club-flyer-maker)
-  - [Streetwear Mockups](https://www.kreathief.com/tools/streetwear-mockups)
+- **Motion.md HTML-to-MP4 Studio:** Frame-synced procedural WebAudio SFX, Lottie JSON, interactive HTML, and animated MP4 export directly in the browser.
+- **Local Multi-Tab & Offline Resilience:** Fast 1.2s local IndexedDB crash recovery plus same-origin multi-tab BroadcastChannel collaboration and authenticated Supabase Realtime cloud collaboration.
+
+## Core Free Tool Pages & Guides
+- [CorelDRAW Alternative Online & Mac](https://www.kreathief.com/tools/coreldraw-alternative)
+- [CMYK Print PDF Studio](https://www.kreathief.com/tools/cmyk-print-pdf)
+- [Online PSD Editor](https://www.kreathief.com/tools/psd-editor-online)
+- [Explode Image to Layers](https://www.kreathief.com/tools/explode-image-to-layers)
+- [AI Background Remover](https://www.kreathief.com/tools/background-remover)
+- [AI Magic Object Eraser](https://www.kreathief.com/tools/magic-eraser)
+- [450GSM Hoodie Mockup Generator](https://www.kreathief.com/tools/450gsm-hoodie-mockup)
+- [Smart Format Auto-Resize](https://www.kreathief.com/tools/smart-resize)
+- [Blog & Playbooks](https://www.kreathief.com/blog)
 
 ## Policies & Support
 - [Security](https://www.kreathief.com/security)

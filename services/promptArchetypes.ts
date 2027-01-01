@@ -74,6 +74,77 @@ registerPromptArchetypeStrategy({
     ', clean geometric vector illustration, Swiss graphic precision, restrained flat color palette, sharp silhouette, no text, no watermark',
 });
 
+// 2027 Anti-Slop Human Craft Prompt Archetypes (7 Core 2027 Visual Movements)
+registerPromptArchetypeStrategy({
+  id: 'analog_craft_2027',
+  label: 'Analog Craft',
+  icon: 'Scissors',
+  guidance:
+    'Emphasize 2027 handmade analog physical craft: tactile cotton paper fibers, torn deckle edges, subtle painter masking tape, wax seal or flat-lay studio light, organic human warmth, zero glossy CGI sheen, zero baked text or watermarks.',
+  localSuffix:
+    ', handmade analog flat-lay studio photography, tactile cotton paper texture, torn deckle edges, warm natural daylight, authentic craft material, zero plastic CGI sheen, no text, no watermark',
+});
+
+registerPromptArchetypeStrategy({
+  id: 'friendly_mascot_2027',
+  label: 'Brand Mascot',
+  icon: 'Smile',
+  guidance:
+    'Emphasize 2027 friendly brand mascot design: collectible matte-vinyl designer toy or warm risograph character silhouette, expressive charming face, bold readable shape at small sizes, clean studio bounce light, zero baked text.',
+  localSuffix:
+    ', charming designer matte-vinyl 3D character mascot, expressive friendly silhouette, tactile soft matte clay finish, studio bounce light, clean isolated composition, no text, no watermark',
+});
+
+registerPromptArchetypeStrategy({
+  id: 'process_blueprint_2027',
+  label: 'Process Grid',
+  icon: 'Grid',
+  guidance:
+    'Emphasize 2027 process-driven studio design: architectural engineering graph paper, drafting table overhead light, clean technical composition with generous open space for hand-drawn marker callouts, zero gibberish text.',
+  localSuffix:
+    ', architectural drafting studio flat-lay, subtle cream graph paper ground, crisp natural overhead light, structured process-driven editorial composition, clean negative space, no text, no watermark',
+});
+
+registerPromptArchetypeStrategy({
+  id: 'real_texture_2027',
+  label: 'Real Textures',
+  icon: 'Layers',
+  guidance:
+    'Emphasize 2027 tactile physical surfaces: authentic 35mm Kodak film grain, recycled newsprint paper tooth, creased kraft cardstock, woven linen or matte cloth texture, rich natural tonal contrast, zero synthetic plastic glow.',
+  localSuffix:
+    ', tactile 35mm analog photography, coarse film grain, authentic physical paper and woven fabric texture, natural studio shadows, rich print contrast, no text, no watermark',
+});
+
+registerPromptArchetypeStrategy({
+  id: 'surreal_editorial_2027',
+  label: 'Surrealism',
+  icon: 'Compass',
+  guidance:
+    'Emphasize 2027 editorial surrealism: bold unexpected scale juxtaposition, dreamlike sculptural objects floating in clean architectural negative space, crisp gallery lighting, museum poster atmosphere, zero clutter or text.',
+  localSuffix:
+    ', editorial surrealism photography, dreamlike unexpected scale juxtaposition, sculptural floating hero subject in crisp minimalist gallery light, generous negative space, no text, no watermark',
+});
+
+registerPromptArchetypeStrategy({
+  id: 'custom_type_zine_2027',
+  label: 'Zine Collage',
+  icon: 'Type',
+  guidance:
+    'Emphasize 2027 indie zine and scissor-cut editorial collage framing: bold high-contrast cutout silhouettes, layered paper depth, unapologetic print-shop attitude, clean focal negative space for live custom typography, zero baked letters.',
+  localSuffix:
+    ', indie print zine editorial collage photography, crisp scissor-cut silhouette depth, high-contrast paper print aesthetic, bold focal breathing room for typography, no text, no watermark',
+});
+
+registerPromptArchetypeStrategy({
+  id: 'anti_slop_riso_2027',
+  label: 'Anti-Slop Riso',
+  icon: 'Zap',
+  guidance:
+    'Emphasize 2027 Japanese Risograph and Xerox anti-slop print aesthetics: 2-to-3 spot soy-ink palette (cobalt, fluorescent pink, vermilion, or kelly green), grainy halftone dot texture, slight organic ink misregistration, raw human energy, zero text.',
+  localSuffix:
+    ', authentic Japanese risograph spot-ink print illustration, grainy halftone dot texture, subtle organic ink misregistration, warm uncoated paper tooth, raw anti-slop editorial charm, no text, no watermark',
+});
+
 export const DEFAULT_ARCHETYPE_GUIDANCE =
   'Specify natural directional lighting, authentic medium/camera lens, tactile surface texture, deliberate negative space for typography, and strictly zero text or watermarks.';
 export const DEFAULT_ARCHETYPE_LOCAL_SUFFIX =

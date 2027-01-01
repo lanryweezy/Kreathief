@@ -25,7 +25,7 @@ const CHAPTERS: ChapterItem[] = [
     goal: 'Complete platform overview',
     duration: '39s',
     summary:
-      'All flagship workflows in one high-tempo launch film: 1-Click Launch Drop, 12-Angle Ad Batch, 3D Puff-Ink Mockups, 40-Node Pipelines, Motion.md + SFX, Autonomous AI Director, and 300 DPI CMYK Print.',
+      'All flagship workflows in one launch film: 1-Click Launch Drop, 12-Angle Ad Batch, 3D Puff-Ink Mockups, 40-Node Pipelines, Motion.md + SFX, automatic slash commands, and 300 DPI CMYK Print.',
     src: '/showcase/videos/00-master-launch-film.mp4',
     poster: '/showcase/thumbs/00.png',
   },
@@ -127,33 +127,33 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '09',
-    number: '09 / 13',
-    title: 'AI Director + 3D',
-    format: 'AI design director film',
-    goal: 'Autonomous workflows',
+    number: '09 / 14',
+    title: 'Slash Commands + 3D',
+    format: 'Automatic workflow film',
+    goal: 'Rule-based studio builders',
     duration: '31s',
     summary:
-      'Prompt /launch-video and watch Kreathief Agent autonomously build a 6-scene browser-framed film with procedural SFX and 300 zero-cost 3D mascots.',
+      'Run /launch-video to trigger the local rule-based Motion.md builder (0 credits, no model call) with procedural SFX and 300 pre-matted 3D mascots.',
     src: '/showcase/videos/09-ai-director-3d.mp4',
     poster: '/showcase/thumbs/09.png',
   },
   {
     id: '10',
-    number: '10 / 13',
+    number: '10 / 14',
     title: '3D Mockup Studio',
     format: 'Apparel & 3D mockup film',
     goal: 'Streetwear & packaging',
     duration: '31s',
     summary:
-      'Stage artwork on 93 studio garments and packaging blanks with 3D Puff Ink, Embroidery, live Blank vs Mockup split QA, and 300 DPI warnings.',
+      'Stage artwork on 93 studio garments and packaging blanks with 3D Puff Ink, Embroidery, live Blank vs Mockup split QA, and automatic 300 DPI warnings.',
     src: '/showcase/videos/10-3d-mockup-studio.mp4',
     poster: '/showcase/thumbs/10.png',
   },
   {
     id: '11',
-    number: '11 / 13',
+    number: '11 / 14',
     title: 'Node Workflow Studio',
-    format: 'Visual AI pipeline film',
+    format: 'Visual node pipeline film',
     goal: 'Repeatable automation',
     duration: '26s',
     summary:
@@ -163,27 +163,39 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '12',
-    number: '12 / 13',
-    title: 'Prompt to CMYK Print',
+    number: '12 / 14',
+    title: 'Command to CMYK Print',
     format: 'End-to-end production film',
-    goal: 'AI to print handoff',
+    goal: 'Automatic batch to print handoff',
     duration: '31s',
     summary:
-      'Prompt /ad-batch for 12 editable ads, apply deterministic 0-credit Gold Chrome FX to the headline, and pass true 300 DPI ICC CMYK print preflight.',
+      'Run /ad-batch for 12 editable ads via local rule-based templates, apply automatic 0-credit Gold Chrome FX, and pass automatic 300 DPI ICC CMYK print preflight.',
     src: '/showcase/videos/12-ai-adbatch-cmyk.mp4',
     poster: '/showcase/thumbs/12.png',
   },
   {
     id: '13',
-    number: '13 / 13',
-    title: 'Brand Kit + AI Tidy Up',
+    number: '13 / 14',
+    title: 'Brand Kit + Automatic Tidy Up',
     format: 'Precision layout film',
-    goal: 'Brand DNA & spacing',
-    duration: '25s',
+    goal: 'Brand DNA & automatic spacing',
+    duration: '24s',
     summary:
-      'Lock Brand Kit palettes and fonts, then prompt /tidy-up to snap messy canvases into proportional zero-overflow studio grids at 0 credits.',
+      'Lock Brand Kit palettes and fonts, then run /tidy-up (local rule-based grid check, 0 credits, no model call) to snap misaligned layers into a proportional grid.',
     src: '/showcase/videos/13-brandkit-tidyup.mp4',
     poster: '/showcase/thumbs/13.png',
+  },
+  {
+    id: '14',
+    number: '14 / 14',
+    title: 'Automatic WCAG Contrast Check',
+    format: 'Automatic accessibility check film',
+    goal: 'Rule-based contrast verification',
+    duration: '23s',
+    summary:
+      'Run /contrast for a local rule-based WCAG contrast check (0 credits, no model call) that measures text against its real card or button surface and repairs failing ratios.',
+    src: '/showcase/videos/14-wcag-contrast-qa.mp4',
+    poster: '/showcase/thumbs/14.png',
   },
 ];
 
@@ -194,6 +206,13 @@ const VERTICAL_REELS = [
     desc: 'All-in-one vertical flagship trailer cutting across Launch Drop, 12-Angle Ad Batch, 93 3D Mockups, AI Director + SFX, and 40-Node Pipelines.',
     src: '/showcase/videos/reel-master-launch-9x16.mp4',
     filename: 'kreathief-master-launch-trailer-9x16.mp4',
+  },
+  {
+    label: '9:16 Before / After Studio Upgrades Reel',
+    spec: '1080 x 1920  |  H.264 + Stereo SFX  |  30 fps  |  16s',
+    desc: 'Side-by-side 0-credit transformations: Messy canvas to /tidy-up grid, 1.34:1 fail to 17.69:1 WCAG AAA, and Launch Brief to 450GSM 3D Puff Ink.',
+    src: '/showcase/videos/reel-before-after-9x16.mp4',
+    filename: 'kreathief-before-after-reel-9x16.mp4',
   },
   {
     label: '9:16 Launch Drop + Ad Batch Reel',
@@ -280,9 +299,8 @@ const PROOF_SHOTS = [
   },
   {
     src: '/showcase/shots/ai-director-launch-film.png',
-    title: 'Autonomous AI Creative Director',
-    caption:
-      'Prompt /launch-video and watch Kreathief Agent build a 6-scene editable launch film and auto-fit the canvas.',
+    title: 'Automatic Launch Film Builder (/launch-video)',
+    caption: 'Local rule-based Motion.md builder generating 6 browser-framed scenes with procedural SFX at 0 credits.',
   },
   {
     src: '/showcase/shots/mascots-300-gallery.png',
@@ -313,8 +331,15 @@ const PROOF_SHOTS = [
   },
   {
     src: '/showcase/shots/ai-tidy-up-live.png',
-    title: 'Brand Kit + 0-Credit AI Tidy Up',
-    caption: 'Snap misaligned cards and 3D mascots into proportional studio grids via /tidy-up or 1-click Tidy Up.',
+    title: 'Brand Kit + Automatic Tidy Up',
+    caption:
+      'Local rule-based grid check (/tidy-up or AlignmentPalette) snapping misaligned layers into proportional spacing.',
+  },
+  {
+    src: '/showcase/shots/wcag-after-contrast.png',
+    title: 'Automatic WCAG Contrast Check (/contrast)',
+    caption:
+      'Local rule-based contrast check measuring text against its underlying card or button surface (0 credits).',
   },
   {
     src: '/showcase/shots/dashboard.png',
@@ -343,8 +368,8 @@ export const ShowcasePage: React.FC = () => {
       finalCtaLabel="Launch Kreathief Free"
     >
       <SEO
-        title="Product Showcase & Thirteen-Chapter Launch Film Series | Kreathief"
-        description="Watch Kreathief build real campaigns, 12-angle ad batches, 3D mockups, 40-node workflows, and autonomous AI launch videos across 13 chapter films and 5 vertical 9:16 reels."
+        title="Product Showcase & Launch Film Series | Kreathief"
+        description="Watch Kreathief build editable campaigns, 12-angle ad batches, 3D mockups, 40-node workflows, and automatic rule-based Motion.md films across 15 showcase videos and 6 vertical 9:16 reels."
         url="https://www.kreathief.com/showcase"
       />
 

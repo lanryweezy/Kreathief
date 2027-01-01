@@ -21,6 +21,8 @@ import {
   type FiveDimensionRubric,
 } from './visionUxCoachingEngine';
 import { selectIndependentJudgeModel } from './aiDirector/specialistSubagents';
+import { recordCriticExecution } from './aiDirector/onlineEvalTelemetry';
+import { getPromptVersion } from '../config/promptVersions';
 
 export interface CritiqueIssue {
   /** Stable issue code, e.g. weak_hierarchy, cramped_spacing, low_contrast. */
@@ -56,6 +58,10 @@ export interface CritiquePassResult {
   triggeredRubricRefinement?: boolean;
   /** Independent cross-family model used to judge this render (never same family as generator). */
   judgeModel?: string;
+  /** Whether the real VLM visual critic ran or fell back to deterministic rules (#17). */
+  criticSource: 'vlm' | 'rule_fallback';
+  /** Prompt version recorded for reproducibility (#25). */
+  promptVersion: string;
 }
 
 export interface CritiqueOptions {
@@ -477,11 +483,13 @@ export async function runVisualCritiqueLoop(
   const allDefects: string[] = [];
   const allIssues: CritiqueIssue[] = [];
   const history: CritiquePassRecord[] = [];
+  let vlmSucceededOnce = false;
 
   const runDeterministicOfflineFallback = (pass: number) => {
     if (history.length > 0) {
       return;
     }
+    recordCriticExecution('rule_fallback', selectIndependentJudgeModel(options.generatorModel));
     const lintReport = lintArtboardDesign({
       id: 'critic_fallback',
       name: 'Critic',
@@ -583,6 +591,8 @@ export async function runVisualCritiqueLoop(
       }
 
       lastScore = Math.round(parsed.score);
+      vlmSucceededOnce = true;
+      recordCriticExecution('vlm', independentJudgeModel);
       if (parsed.rubric && typeof parsed.rubric === 'object') {
         const r = parsed.rubric;
         lastRubric = {
@@ -695,6 +705,8 @@ export async function runVisualCritiqueLoop(
     rubric: lastRubric || postRubric.dimensions,
     triggeredRubricRefinement,
     judgeModel: selectIndependentJudgeModel(options.generatorModel),
+    criticSource: vlmSucceededOnce ? 'vlm' : 'rule_fallback',
+    promptVersion: getPromptVersion('visual_critic'),
   };
 }
 

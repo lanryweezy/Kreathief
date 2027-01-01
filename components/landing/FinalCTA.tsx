@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { Icons } from '../../constants';
 import { MagneticButton } from './LandingUtils';
@@ -53,11 +54,11 @@ export const FinalCTA: React.FC<FinalCTAProps> = ({ onGetStarted }) => {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-6xl sm:text-7xl md:text-9xl font-black tracking-tighter text-white leading-[0.88] mb-8 drop-shadow-[0_4px_30px_rgba(0,0,0,0.9)]"
+          className="text-5xl sm:text-7xl md:text-8xl font-black tracking-tighter text-white leading-[0.9] mb-8 drop-shadow-[0_4px_30px_rgba(0,0,0,0.9)]"
         >
-          Your creative era <br />
+          Design on canvas, <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-neutral-100 to-neutral-300 drop-shadow-[0_4px_30px_rgba(0,0,0,0.9)]">
-            starts today.
+            or ask your AI.
           </span>
         </motion.h2>
 
@@ -68,31 +69,41 @@ export const FinalCTA: React.FC<FinalCTAProps> = ({ onGetStarted }) => {
           transition={{ delay: 0.1 }}
           className="text-lg sm:text-2xl text-neutral-100 max-w-2xl font-normal leading-relaxed mb-12 drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]"
         >
-          Join 10,000+ creators pushing the boundaries of visual synthesis and vector precision.
+          One workspace for both: open the browser studio free, or connect ChatGPT, Claude, Codex, or Cursor via
+          Kreathief MCP and edit every layer yourself.
         </motion.p>
 
-        <MagneticButton strength={30}>
-          <button
-            onClick={onGetStarted}
-            className="px-12 sm:px-16 py-5 sm:py-6 border border-white/20 bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black hover:bg-neutral-100 rounded-full font-black text-base sm:text-lg tracking-wide uppercase transition-all transform active:scale-95 flex items-center justify-center gap-3 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_12px_40px_rgba(0,0,0,0.8)] group mb-10"
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
+          <MagneticButton strength={30}>
+            <button
+              onClick={onGetStarted}
+              className="px-10 sm:px-14 py-5 border border-white/20 bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black hover:bg-neutral-100 rounded-full font-black text-sm sm:text-base tracking-wide uppercase transition-all transform active:scale-95 flex items-center justify-center gap-3 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_12px_40px_rgba(0,0,0,0.8)] group"
+            >
+              <span>Start Free in Studio</span>
+              <Icons.ArrowRight className="w-5 h-5 group-hover:translate-x-1.5 transition-transform duration-300" />
+            </button>
+          </MagneticButton>
+          <Link
+            to="/mcp"
+            className="px-8 py-5 rounded-full border border-white/20 bg-black/60 backdrop-blur-md text-white hover:bg-white/10 font-bold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2"
           >
-            <span>Launch Studio</span>
-            <Icons.ArrowRight className="w-5 h-5 group-hover:translate-x-1.5 transition-transform duration-300" />
-          </button>
-        </MagneticButton>
+            <span>Connect Your AI Agent</span>
+            <Icons.ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
 
         <div className="flex flex-wrap items-center justify-center gap-8 text-xs font-mono text-neutral-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
           <div className="flex items-center gap-2">
-            <span className="text-[#e6ff00]">✓</span>
+            <span className="text-[#e6ff00]">+</span>
             <span>Free Tier Never Expires</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[#e6ff00]">✓</span>
-            <span>No Credit Card</span>
+            <span className="text-[#e6ff00]">+</span>
+            <span>No Credit Card Required</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[#e6ff00]">✓</span>
-            <span>Export SVG, PNG, PDF</span>
+            <span className="text-[#e6ff00]">+</span>
+            <span>Free PSD, SVG &amp; 300 DPI CMYK PDF</span>
           </div>
         </div>
       </div>

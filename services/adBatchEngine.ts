@@ -225,32 +225,73 @@ function normalizeUrl(raw?: string): string {
 }
 
 export function normalizeAdBatchInput(input: AdBatchInput): NormalizedAdBrief {
-  const brandName = clampText(input.brandName || 'Street Heart', 26);
-  const productName = clampText(input.productName || '450GSM Heavyweight Boxy Hoodie', 44);
-  const headline = clampText(input.headline || 'Heavyweight 450GSM cotton engineered to hold its boxy silhouette.', 76);
-  const offerPrice = clampText(input.offerPrice || '$78', 18);
-  const compareAtPrice = clampText(input.compareAtPrice || '$118', 18);
-  const ctaText = clampText(input.ctaText || 'Shop the Drop', 24);
+  const brandName = clampText(input.brandName || 'Street Heart', 32);
+  const productName = clampText(input.productName || '450GSM Heavyweight Boxy Hoodie', 64);
+  const headline = clampText(input.headline || 'Heavyweight 450GSM cotton engineered to hold its boxy silhouette.', 84);
+  const rawOfferPrice = (input.offerPrice || '$78').trim();
+  const inlineWasMatch = rawOfferPrice.match(/\(\s*was\s+([^)]+)\)/i);
+  const offerPrice = clampText(rawOfferPrice, 32);
+  let resolvedCompare = (input.compareAtPrice || '').trim();
+  if (!resolvedCompare && inlineWasMatch?.[1]) {
+    resolvedCompare = inlineWasMatch[1].trim();
+  }
+  if (!resolvedCompare) {
+    // Derive a same-currency anchor instead of leaking hardcoded USD '$118' onto Naira/GBP/EUR products
+    const currencyMatch = rawOfferPrice.match(/^(₦|NGN|£|GBP|€|EUR|\$|USD)\s*([\d,]+(?:\.\d+)?)/i);
+    if (currencyMatch) {
+      const sym = currencyMatch[1];
+      const num = parseFloat(currencyMatch[2].replace(/,/g, ''));
+      if (Number.isFinite(num) && num > 0) {
+        const anchor = Math.round(num * 1.25);
+        resolvedCompare = `${sym}${anchor.toLocaleString('en-US')}`;
+      }
+    }
+  }
+  const compareAtPrice = clampText(resolvedCompare || '$118', 24);
+  const isApparelProduct =
+    /\b(hoodie|tee|t-shirt|shirt|garment|streetwear|cotton|fleece|450gsm|denim|jacket|apparel|blank|clothing)\b/i.test(
+      `${input.brandName || ''} ${input.productName || ''} ${input.headline || ''}`
+    );
+  const ctaText = clampText(input.ctaText || (isApparelProduct ? 'Shop the Drop' : `Shop ${brandName}`), 28);
   const productUrl = normalizeUrl(input.productUrl);
   const productImageUrl = (input.productImageUrl || '').trim() || AD_BATCH_PRODUCT_PRESETS[0].src;
 
-  const rawBenefits = (input.benefits || []).map((b) => clampText(b, 56)).filter(Boolean);
-  const benefits: [string, string, string] = [
-    rawBenefits[0] || '450GSM combed French terry that never loses structure',
-    rawBenefits[1] || 'Pre-shrunk enzyme wash with double-lined boxy hood',
-    rawBenefits[2] || 'Ships worldwide in 48 hours with 30-day fit guarantee',
-  ];
+  const rawBenefits = (input.benefits || []).map((b) => clampText(b, 64)).filter(Boolean);
+  const benefits: [string, string, string] = isApparelProduct
+    ? [
+        rawBenefits[0] || '450GSM combed French terry that never loses structure',
+        rawBenefits[1] || 'Pre-shrunk enzyme wash with double-lined boxy hood',
+        rawBenefits[2] || 'Ships worldwide in 48 hours with 30-day fit guarantee',
+      ]
+    : [
+        rawBenefits[0] || `Engineered precision built specifically for ${brandName}`,
+        rawBenefits[1] || 'Verified studio-grade durability and all-day performance',
+        rawBenefits[2] || 'Fast worldwide shipping with 30-day risk-free guarantee',
+      ];
 
-  const competitorLabel = clampText(input.competitorLabel || 'Thin Fast-Fashion Blanks', 28);
+  const competitorLabel = clampText(
+    input.competitorLabel || (isApparelProduct ? 'Thin Fast-Fashion Blanks' : 'Overpriced Legacy Brands'),
+    32
+  );
   const customerQuote = clampText(
     input.customerQuote ||
-      'Worn it 30+ times and the collar still sits like day one. Easily the best heavyweight blank in my closet.',
+      (isApparelProduct
+        ? 'Worn it 30+ times and the collar still sits like day one. Easily the best heavyweight blank in my closet.'
+        : `Switched to ${brandName} ${productName} last month and the quality difference is unmistakable from day one.`),
     130
   );
   const customerName = clampText(input.customerName || 'Tunde O. · Verified Buyer', 36);
   const proofStat = clampText(input.proofStat || '4.9/5', 14);
-  const proofStatLabel = clampText(input.proofStatLabel || 'Rated across 1,400+ verified customer drops', 56);
-  const guaranteeText = clampText(input.guaranteeText || '30-Day Fit Guarantee · Free Exchanges', 44);
+  const proofStatLabel = clampText(
+    input.proofStatLabel ||
+      (isApparelProduct ? 'Rated across 1,400+ verified customer drops' : `Rated across verified ${brandName} buyers`),
+    56
+  );
+  const guaranteeText = clampText(
+    input.guaranteeText ||
+      (isApparelProduct ? '30-Day Fit Guarantee · Free Exchanges' : '30-Day Money-Back Guarantee · Fast Support'),
+    48
+  );
 
   return {
     brandName,

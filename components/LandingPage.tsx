@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { motion, MotionConfig } from 'framer-motion';
 import { Hero } from './landing/Hero';
 import { LogoTicker } from './landing/LogoTicker';
+import { EditableVsFlatDemo } from './landing/EditableVsFlatDemo';
 import { ModelIntegration } from './landing/ModelIntegration';
+import { McpAgentShowcase } from './landing/McpAgentShowcase';
 import { Features } from './landing/Features';
 import { ScrollShowcase } from './landing/ScrollShowcase';
 import { TemplateGallery } from './landing/TemplateGallery';
@@ -241,7 +243,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
         <main id="main-content">
           <Hero onGetStarted={onTryGuest || onGetStarted} />
           <LogoTicker />
+          <EditableVsFlatDemo />
           <ModelIntegration />
+          <McpAgentShowcase />
           <Features />
           <ScrollShowcase />
           <TemplateGallery onGetStarted={onTryGuest || onGetStarted} />

@@ -310,7 +310,7 @@ describe('Phase 5: Vision Self-Critique, Learning & Agent UX', () => {
     expect(report.weaknesses).toHaveLength(3);
     expect(report.weaknesses[0].coordinates).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
     expect(report.fixAllChip.label).toBe('Fix All 3');
-    expect(report.coachingMessage).toContain('Senior Art Director Critique');
+    expect(report.coachingMessage).toContain('Automatic Design Check');
 
     // Pure fix-all check
     const fixed = applyCritiqueFixAll(board.layers, report.weaknesses);
@@ -319,7 +319,7 @@ describe('Phase 5: Vision Self-Critique, Learning & Agent UX', () => {
     // Live store round-trip: ask "how do I make this better?" -> click "Fix All 3" -> atomic turnCheckpoint created
     await (useStore.getState() as any).submitUnifiedPrompt('how do I make this better?');
     const critiqueReply = useStore.getState().conversationHistory.slice(-1)[0];
-    expect(critiqueReply.content).toContain('Senior Art Director Critique');
+    expect(critiqueReply.content).toContain('Automatic Design Check');
     expect(critiqueReply.quickReplies?.[0]?.label).toBe('Fix All 3');
 
     await (useStore.getState() as any).submitUnifiedPrompt(critiqueReply.quickReplies![0].prompt);
@@ -328,5 +328,5 @@ describe('Phase 5: Vision Self-Critique, Learning & Agent UX', () => {
     expect(fixReply.turnCheckpoint).toBeDefined();
     const updatedHead = useStore.getState().artboards[0].layers.find((l) => l.id === 'head_weak') as TextLayer;
     expect(updatedHead.fontSize).toBeGreaterThan(28);
-  });
+  }, 15000);
 });

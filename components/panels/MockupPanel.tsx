@@ -1,3 +1,59 @@
+const MOCKUP_INTENT_KEYWORDS = [
+  'hoodie',
+  'crewneck',
+  'quarterzip',
+  't-shirt',
+  'tee',
+  'shirt',
+  'jacket',
+  'beanie',
+  'cap',
+  'hat',
+  'tote',
+  'bag',
+  'bottle',
+  'can',
+  'pouch',
+  'box',
+  'packaging',
+  'mug',
+  'cup',
+  'tumbler',
+  'poster',
+  'billboard',
+  'magazine',
+  'vinyl',
+  'iphone',
+  'macbook',
+  'ipad',
+  'laptop',
+  'phone',
+  'card',
+  'hangtag',
+] as const;
+
+export function resolveMockupSearchFromIntent(
+  intent: string | null | undefined,
+  hasMatches: (query: string) => boolean
+): string {
+  const trimmed = (intent || '').trim();
+  if (!trimmed) {
+    return '';
+  }
+  const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+  if (trimmed.length <= 35 && wordCount <= 4 && hasMatches(trimmed)) {
+    return trimmed;
+  }
+  const lower = trimmed.toLowerCase();
+  for (const kw of MOCKUP_INTENT_KEYWORDS) {
+    const pattern = new RegExp(`\\b${kw.replace(/-/g, '[-\\s]?')}s?\\b`, 'i');
+    if (pattern.test(lower) && hasMatches(kw)) {
+      return kw;
+    }
+  }
+  return '';
+}
+
 import { generateNativeMockup } from '../../utils/nativeMockupExport';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Icons } from '../../constants';
@@ -442,9 +498,15 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
 
   const storeActiveTab = useStore((state) => state.activeTab);
   const globalIntent = useStore((state) => state.agentIntent);
+  const lastSyncedIntentRef = useRef<string>('');
   useEffect(() => {
-    if (storeActiveTab === 'MOCKUP' && globalIntent && globalIntent !== searchQuery) {
-      setSearchQuery(globalIntent);
+    if (storeActiveTab !== 'MOCKUP' || !globalIntent || globalIntent === lastSyncedIntentRef.current) {
+      return;
+    }
+    lastSyncedIntentRef.current = globalIntent;
+    const resolved = resolveMockupSearchFromIntent(globalIntent, (q) => searchMockups(q).length > 0);
+    if (resolved && resolved !== searchQuery) {
+      setSearchQuery(resolved);
     }
   }, [storeActiveTab, globalIntent]);
   const APP_STORE_PRESETS = {

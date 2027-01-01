@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { AI_MODEL_ROLES } from '../../../config/aiModelRegistry';
 import { MODEL_TIERS, selectModelForAgentTask } from '../../../services/aiDirector/modelRouter';
 import { selectIndependentJudgeModel } from '../../../services/aiDirector/specialistSubagents';
 import {
@@ -80,9 +81,9 @@ describe('Sprint 4: Model Router Hygiene', () => {
   });
 
   it('enforces cross-family independent judging for every generator family', () => {
-    expect(selectIndependentJudgeModel('google/gemini-2.5-flash')).toBe('anthropic/claude-sonnet-4');
-    expect(selectIndependentJudgeModel('anthropic/claude-sonnet-4')).toBe('google/gemini-2.5-flash');
-    expect(selectIndependentJudgeModel('openai/gpt-4o')).toBe('google/gemini-2.5-flash');
+    expect(selectIndependentJudgeModel('google/gemini-3.8-flash')).toBe(AI_MODEL_ROLES.reasoning);
+    expect(selectIndependentJudgeModel('anthropic/claude-sonnet-5.6')).toBe(AI_MODEL_ROLES.vision);
+    expect(selectIndependentJudgeModel('openai/gpt-6.2-sol')).toBe(AI_MODEL_ROLES.vision);
   });
 });
 

@@ -10,6 +10,7 @@ import type { ArtboardDesignResult } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';
 import { estimateTextDimensions } from '../utils/designPolish';
 import { rankStylesForPrompt } from './designStyleDatabase';
+import { extractLockedBriefFacts } from './aiDirector/briefFactLock';
 import { measureAndFitTextBlock } from './typographyFittingEngine';
 import { compileParametricLayout } from './parametricLayoutEngine';
 import { v4 as uuidv4 } from '../utils/uuid';
@@ -204,22 +205,33 @@ function deriveContextualPalette(
 export function synthesizeContextualEyebrow(prompt: string, archetype: string): string {
   const raw = String(prompt || '').trim();
   const segments: string[] = [];
+  const facts = extractLockedBriefFacts(raw);
 
   const limitedMatch = raw.match(/\b(\d+\s+(?:numbered\s+)?(?:pieces|jars|units|bottles|editions|seats|tickets))\b/i);
   if (limitedMatch) {
     segments.push(limitedMatch[1].toUpperCase());
   }
 
-  const timeMatch = raw.match(
-    /\b(doors\s+\d{1,2}:\d{2}|(?:this\s+)?(?:friday|saturday|sunday|monday|october|november|december)(?:\s+at\s+\d{1,2}\s*(?:am|pm))?)\b/i
-  );
-  if (timeMatch) {
-    segments.push(timeMatch[1].toUpperCase());
+  if (facts.date) {
+    segments.push(facts.date.toUpperCase());
+  } else {
+    const timeMatch = raw.match(
+      /\b(doors\s+\d{1,2}:\d{2}|(?:this\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))?)\b/i
+    );
+    if (timeMatch) {
+      segments.push(timeMatch[1].toUpperCase());
+    } else if (facts.day || facts.time) {
+      segments.push([facts.day, facts.time].filter(Boolean).join(' · ').toUpperCase());
+    }
   }
 
-  const locationMatch = raw.match(/\b(?:in|at)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2})\b/);
-  if (locationMatch) {
-    segments.push(locationMatch[1].toUpperCase());
+  if (facts.city) {
+    segments.push(facts.city.toUpperCase());
+  } else {
+    const locationMatch = raw.match(/\b(?:in|at)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2})\b/);
+    if (locationMatch) {
+      segments.push(locationMatch[1].toUpperCase());
+    }
   }
 
   if (segments.length >= 2) {
@@ -318,6 +330,14 @@ export function synthesizeContextualSubhead(prompt: string, headline: string, ar
  * salient terms rather than a static canned string.
  */
 export function synthesizeContextualSpecStrip(prompt: string, archetype: string): string {
+  const facts = extractLockedBriefFacts(prompt || '');
+  const factualParts = [facts.date, facts.time, facts.city, facts.venue, facts.price]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => v.toUpperCase());
+  if (factualParts.length >= 2) {
+    return factualParts.slice(0, 3).join(' // ');
+  }
+
   const stopWords = new Set([
     'design',
     'brief',

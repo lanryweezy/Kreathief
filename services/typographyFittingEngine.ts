@@ -208,11 +208,13 @@ export function wrapTextIntoLines(
   fontSize: number,
   fontWeight: string | number,
   letterSpacing: number,
-  maxWidth: number
-): { lines: string[]; maxLineWidth: number; hasOverflowingWord: boolean } {
+  maxWidth: number,
+  wordSafetyFactor: number = 1.0
+): { lines: string[]; maxLineWidth: number; longestWordWidth: number; hasOverflowingWord: boolean } {
   const paragraphs = transformedText.split(/\r?\n/);
   const lines: string[] = [];
   let maxLineWidth = 0;
+  let longestWordWidth = 0;
   let hasOverflowingWord = false;
 
   for (const para of paragraphs) {
@@ -223,14 +225,20 @@ export function wrapTextIntoLines(
 
     let currentLine = words[0];
     let currentWidth = measureStringWidthPx(currentLine, fontFamily, fontSize, fontWeight, letterSpacing);
-    if (currentWidth > maxWidth) {
+    if (currentWidth > longestWordWidth) {
+      longestWordWidth = currentWidth;
+    }
+    if (currentWidth * wordSafetyFactor > maxWidth) {
       hasOverflowingWord = true;
     }
 
     for (let i = 1; i < words.length; i++) {
       const word = words[i];
       const wordWidth = measureStringWidthPx(word, fontFamily, fontSize, fontWeight, letterSpacing);
-      if (wordWidth > maxWidth) {
+      if (wordWidth > longestWordWidth) {
+        longestWordWidth = wordWidth;
+      }
+      if (wordWidth * wordSafetyFactor > maxWidth) {
         hasOverflowingWord = true;
       }
       const candidate = `${currentLine} ${word}`;
@@ -257,6 +265,7 @@ export function wrapTextIntoLines(
   return {
     lines: lines.length > 0 ? lines : [''],
     maxLineWidth,
+    longestWordWidth,
     hasOverflowingWord,
   };
 }
@@ -315,18 +324,30 @@ export function measureAndFitTextBlock(opts: FitTextOptions): MeasuredTextLayout
   let overflowResolved = false;
   let orphanResolved = false;
 
-  // Iterative fitting loop (up to 24 steps)
-  for (let step = 0; step < 24; step++) {
-    const wrapped = wrapTextIntoLines(transformedText, fontFamily, fontSize, fontWeight, letterSpacing, width);
+  // Iterative fitting loop (up to 28 steps)
+  // Guard single words with extra headroom so wide display/serif webfonts never snap-split mid-word (e.g. ARCHITECTU/RAL)
+  for (let step = 0; step < 28; step++) {
+    const wordSafetyFactor = !fontLoaded || fontSize >= 36 ? 1.16 : 1.06;
+    const wrapped = wrapTextIntoLines(
+      transformedText,
+      fontFamily,
+      fontSize,
+      fontWeight,
+      letterSpacing,
+      width,
+      wordSafetyFactor
+    );
     const estHeight = Math.ceil(wrapped.lines.length * fontSize * lineHeight + fontSize * 0.22);
     const verticalOverflow = maxAvailH !== undefined && estHeight > maxAvailH;
     const orphan = hasSingleWordOrphan(wrapped.lines, fontFamily, fontSize, fontWeight, letterSpacing, width);
+    const requiredWordWidth = Math.ceil(wrapped.longestWordWidth * wordSafetyFactor);
+    const wordFitsSafely = !wrapped.hasOverflowingWord && requiredWordWidth <= width;
 
-    if (!wrapped.hasOverflowingWord && !verticalOverflow && !orphan) {
+    if (wordFitsSafely && !verticalOverflow && !orphan) {
       // Reserve horizontal headroom when bold display webfonts may render wider than fallback canvas metrics
       const metricBuffer =
         !fontLoaded || fontSize >= 36
-          ? Math.ceil(wrapped.maxLineWidth * 1.12 + 16)
+          ? Math.ceil(wrapped.maxLineWidth * 1.14 + 16)
           : Math.ceil(wrapped.maxLineWidth + 8);
       const safeWidth = Math.min(maxAvailW, Math.max(width, metricBuffer));
       return {
@@ -344,9 +365,9 @@ export function measureAndFitTextBlock(opts: FitTextOptions): MeasuredTextLayout
     }
 
     // First try widening the container up to maxAvailableWidth if a word overflows or orphans
-    if ((wrapped.hasOverflowingWord || orphan) && width < maxAvailW) {
-      width = Math.min(maxAvailW, Math.round(width * 1.12) + 8);
-      if (wrapped.hasOverflowingWord) {
+    if ((!wordFitsSafely || orphan) && width < maxAvailW) {
+      width = Math.min(maxAvailW, Math.max(Math.round(width * 1.12) + 8, requiredWordWidth + 8));
+      if (!wordFitsSafely) {
         overflowResolved = true;
       }
       if (orphan) {
@@ -355,14 +376,14 @@ export function measureAndFitTextBlock(opts: FitTextOptions): MeasuredTextLayout
       continue;
     }
 
-    // Otherwise step fontSize down cleanly
+    // Otherwise step fontSize down cleanly until the longest word fits without mid-word splitting
     if (fontSize > minFontSize) {
       const nextSize = Math.max(minFontSize, fontSize - Math.max(1, Math.round(fontSize * 0.06)));
       if (nextSize === fontSize) {
         break;
       }
       fontSize = nextSize;
-      if (wrapped.hasOverflowingWord || verticalOverflow) {
+      if (!wordFitsSafely || verticalOverflow) {
         overflowResolved = true;
       }
       if (orphan) {

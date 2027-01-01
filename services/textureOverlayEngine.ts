@@ -1523,6 +1523,87 @@ export const TEXTURE_DEFINITIONS: Record<string, TextureDefinition> = {
         </svg>
       `),
   },
+  // 2027 New Year Universe Procedural Overlays (4)
+  champagneGoldDust: {
+    id: 'champagneGoldDust',
+    name: '2027 Champagne Gold Dust',
+    category: 'foil',
+    icon: 'GOLD',
+    description: 'Delicate glittering champagne-gold micro-sparkles for midnight luxury covers',
+    defaultBlendMode: 'screen',
+    defaultOpacity: 0.45,
+    generateSvgUri: () =>
+      svgToDataUri(`
+        <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+          <g fill="#FDE68A">
+            <circle cx="24" cy="36" r="1.8" opacity="0.85"/><circle cx="78" cy="18" r="1.1" opacity="0.6"/>
+            <circle cx="144" cy="52" r="2.3" opacity="0.9"/><circle cx="210" cy="28" r="1.4" opacity="0.7"/>
+            <circle cx="46" cy="112" r="2.0" opacity="0.75"/><circle cx="118" cy="96" r="1.2" opacity="0.65"/>
+            <circle cx="186" cy="128" r="2.6" opacity="0.9"/><circle cx="32" cy="196" r="1.5" opacity="0.7"/>
+            <circle cx="98" cy="174" r="2.2" opacity="0.85"/><circle cx="164" cy="214" r="1.3" opacity="0.6"/>
+            <circle cx="222" cy="184" r="1.9" opacity="0.8"/>
+          </g>
+          <path d="M144 42 L146 50 L154 52 L146 54 L144 62 L142 54 L134 52 L142 50 Z" fill="#FFFFFF" opacity="0.85"/>
+          <path d="M186 118 L188 126 L196 128 L188 130 L186 138 L184 130 L176 128 L184 126 Z" fill="#FACC15" opacity="0.8"/>
+        </svg>
+      `),
+  },
+  midnightConfettiBokeh: {
+    id: 'midnightConfettiBokeh',
+    name: '2027 Midnight Confetti Bokeh',
+    category: 'light-leak',
+    icon: 'BOKEH',
+    description: 'Soft out-of-focus gold and cobalt midnight celebration bokeh orbs',
+    defaultBlendMode: 'screen',
+    defaultOpacity: 0.36,
+    generateSvgUri: () =>
+      svgToDataUri(`
+        <svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+          <defs>
+            <radialGradient id="bkG" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FACC15" stop-opacity="0.7"/><stop offset="100%" stop-color="#FACC15" stop-opacity="0"/></radialGradient>
+            <radialGradient id="bkB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.65"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+          </defs>
+          <circle cx="72" cy="84" r="56" fill="url(#bkG)"/><circle cx="328" cy="96" r="70" fill="url(#bkB)"/>
+          <circle cx="290" cy="310" r="64" fill="url(#bkG)"/><circle cx="104" cy="320" r="52" fill="url(#bkB)"/>
+          <circle cx="212" cy="184" r="34" fill="url(#bkG)"/>
+        </svg>
+      `),
+  },
+  artDecoGoldLines: {
+    id: 'artDecoGoldLines',
+    name: '2027 Art Deco Gold Fan Pattern',
+    category: 'microgrid',
+    icon: 'DECO',
+    description: 'Gatsby-inspired hairline 24K gold scalloped fan geometry for gala & luxury backdrops',
+    defaultBlendMode: 'screen',
+    defaultOpacity: 0.24,
+    generateSvgUri: () =>
+      svgToDataUri(`
+        <svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <g fill="none" stroke="#D4AF37" stroke-width="1">
+            <path d="M0 120 A60 60 0 0 1 120 120"/><path d="M15 120 A45 45 0 0 1 105 120"/>
+            <path d="M30 120 A30 30 0 0 1 90 120"/><path d="M-60 60 A60 60 0 0 1 60 60"/>
+            <path d="M60 60 A60 60 0 0 1 180 60"/><line x1="60" y1="60" x2="60" y2="120"/>
+          </g>
+        </svg>
+      `),
+  },
+  cobaltYellowHalftone2027: {
+    id: 'cobaltYellowHalftone2027',
+    name: '2027 Pop Cobalt & Yellow Halftone',
+    category: 'halftone',
+    icon: 'POP',
+    description: 'Playful graphic-lab two-tone offset halftone dot matrix for experimental 2027 posters',
+    defaultBlendMode: 'overlay',
+    defaultOpacity: 0.26,
+    generateSvgUri: () =>
+      svgToDataUri(`
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+          <circle cx="6" cy="6" r="2.2" fill="#1D4ED8" opacity="0.75"/>
+          <circle cx="18" cy="18" r="2.2" fill="#FACC15" opacity="0.8"/>
+        </svg>
+      `),
+  },
 };
 
 export const ALL_TEXTURE_DEFINITIONS = Object.values(TEXTURE_DEFINITIONS);

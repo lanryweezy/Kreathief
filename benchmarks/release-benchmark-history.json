@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Longitudinal Kreathief product-quality benchmark ledger across releases (KR-01 through KR-20).",
+  "releases": [
+    {
+      "release": "v1.0.0-qa-baseline",
+      "recordedAt": "2026-12-28T14:28:34.702Z",
+      "git": {
+        "commit": "9df507ac",
+        "branch": "main",
+        "dirty": true
+      },
+      "operationsTimingMs": {
+        "editorOpenMedianMs": 2710,
+        "aiGenerationLiveMs": 17683,
+        "layerSelectionAndNudge5xMs": 211,
+        "smartResizeCheckMs": 2829,
+        "imageDecompilationMs": 0,
+        "exportPngMs": 3303,
+        "exportPsdMs": 5868,
+        "exportPdfMs": 11402,
+        "projectReopenMs": 3557,
+        "largeCanvas300UndoRedo3xMs": 109,
+        "largeCanvas300HeapMb": 92.9
+      },
+      "usabilityVsBeauty": {
+        "psdNonFlattenedVerified": true,
+        "svgLiveTextVerified": true,
+        "pdfPhysicalSizeFixed": true,
+        "adBatchCsvClean": true,
+        "offlineAgentGracefulFallback": true,
+        "mobileZeroOverflow": true
+      },
+      "guiVsMcpParity": {
+        "status": "VERIFIED_EQUIVALENT",
+        "mcpToolCount": 30,
+        "adBatchParityOk": true
+      },
+      "designScorecard": {
+        "all20Mean": 134.6,
+        "verifiedDirectMean": 163.8,
+        "count": 20
+      }
+    }
+  ]
+}

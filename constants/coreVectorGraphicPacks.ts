@@ -14,6 +14,8 @@ import { FOOD_HOSPITALITY_EXPANSION_ITEMS } from './foodHospitalityExpansion';
 import { EDITORIAL_VECTOR_PEOPLE_PACKS } from './editorialVectorPeoplePacks';
 import { CHURCH_ATMOSPHERE_OVERLAY_PACKS } from './churchAtmospherePack';
 import { STAGE_ATMOSPHERE_OVERLAY_PACKS } from './stageAtmosphereOverlaysPack';
+import { STUDIO_VECTOR_SYSTEMS_2027_PACKS } from './studioVectorSystems2027';
+import { NEW_YEAR_2027_VECTOR_PACKS } from './newYear2027VectorPack';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -1796,6 +1798,8 @@ const withExpandedItems = (pack: PremiumGraphicPack): PremiumGraphicPack => {
 };
 
 export const CORE_VECTOR_GRAPHIC_PACKS: PremiumGraphicPack[] = [
+  ...NEW_YEAR_2027_VECTOR_PACKS,
+  ...STUDIO_VECTOR_SYSTEMS_2027_PACKS,
   ...CHURCH_ATMOSPHERE_OVERLAY_PACKS,
   ...STAGE_ATMOSPHERE_OVERLAY_PACKS,
   ...EDITORIAL_VECTOR_PEOPLE_PACKS,

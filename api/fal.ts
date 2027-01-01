@@ -13,6 +13,7 @@ import {
 export { getFalCreditCost, requiresPaidPlanForFalModel };
 import { fetchWithTimeout } from './_fetch.js';
 import { claimAsyncJobRefund, registerJobOwnership, verifyJobOwnershipWithMeta } from './_jobOwnership.js';
+import { moderatePromptText, screenGeneratedImageMetadata } from './_moderation.js';
 import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
 
 export const config = {
@@ -699,6 +700,17 @@ export default async function handler(req: any, res: any) {
   }
   const safeBody = sanitizedSync.data;
 
+  if (typeof safeBody.prompt === 'string') {
+    const promptMod = moderatePromptText(safeBody.prompt);
+    if (!promptMod.allowed) {
+      applyHeaders(res, noStoreHeaders());
+      return res.status(400).json({
+        error: promptMod.reason || 'Prompt blocked by safety policy.',
+        code: 'CONTENT_MODERATION_BLOCKED',
+      });
+    }
+  }
+
   const creditCost = getFalCreditCost(endpoint, safeBody.num_images);
 
   // Defensive paid-plan gate for any high-cost sync endpoint (>= 50 cr)
@@ -765,6 +777,15 @@ export default async function handler(req: any, res: any) {
     }
 
     const data = await response.json();
+    const imgMod = screenGeneratedImageMetadata(data);
+    if (!imgMod.allowed) {
+      await refundCredits(authUser?.id, creditCost, 'fal_nsfw_output_blocked');
+      applyHeaders(res, noStoreHeaders());
+      return res.status(422).json({
+        error: imgMod.reason || 'Generated media blocked by safety filter.',
+        code: 'GENERATED_IMAGE_BLOCKED',
+      });
+    }
     applyHeaders(res, {
       'Access-Control-Expose-Headers': 'X-Credits-Remaining',
       ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),

@@ -125,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
         id="sidebar"
         role="navigation"
         aria-label="Design tools"
-        className="w-[74px] bg-surface-dark-1/95 backdrop-blur-3xl flex flex-col items-center z-panel shrink-0 border-r border-white/[0.06] h-full relative shadow-[20px_0_50px_rgba(0,0,0,0.45)]"
+        className="w-[74px] bg-surface-dark-1/95 backdrop-blur-3xl flex flex-col items-center z-[120] shrink-0 border-r border-white/[0.06] h-full relative shadow-[20px_0_50px_rgba(0,0,0,0.45)]"
       >
         <ErrorBoundary fallback={<div className="text-xs text-red-400 p-2">Sidebar error</div>}>
           {/* Grouped design tool rail: Insert / System / Stage */}
@@ -199,6 +199,46 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
                   </button>
                 );
               })}
+              <div className="my-1 border-t border-white/10" />
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="sidebar-more-carousel-studio"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('open-carousel-studio'));
+                  setShowMoreMenu(false);
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-zinc-300 hover:text-white hover:bg-white/10 border border-transparent"
+              >
+                <Icons.Layers className="w-3.5 h-3.5 shrink-0 text-zinc-300" />
+                <span>Carousel Studio</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="sidebar-more-ad-batch"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('open-launch-drop', { detail: { mode: 'ad-batch' } }));
+                  setShowMoreMenu(false);
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-zinc-300 hover:text-white hover:bg-white/10 border border-transparent"
+              >
+                <Icons.LayoutGrid className="w-3.5 h-3.5 shrink-0 text-zinc-300" />
+                <span>12-Angle Ad Studio</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="sidebar-more-launch-drop"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('open-launch-drop', { detail: { mode: 'launch-drop' } }));
+                  setShowMoreMenu(false);
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-zinc-300 hover:text-white hover:bg-white/10 border border-transparent"
+              >
+                <Icons.Sparkles className="w-3.5 h-3.5 shrink-0 text-zinc-300" />
+                <span>Launch Drop Kit</span>
+              </button>
             </div>
           )}
 

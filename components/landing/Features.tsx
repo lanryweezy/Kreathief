@@ -203,12 +203,12 @@ const ROW_1_STUDIO_ASSETS: StudioAsset[] = [
   },
   {
     id: 'asset-club-3d',
-    title: '3D Chrome Club',
-    category: '3D Asset',
+    title: '3D Afrobeats Lion Mascot',
+    category: 'NB3 3D Mascot',
     content: (
       <img
-        src="/images/downloads/club.png"
-        alt="3D Chrome Club"
+        src="/images/studio-2026/nb3-msc3-afrobeats-lion.webp"
+        alt="3D Afrobeats Lion Mascot Cutout"
         className="w-full h-full object-contain p-1.5"
         loading="lazy"
       />
@@ -236,12 +236,12 @@ const ROW_1_STUDIO_ASSETS: StudioAsset[] = [
   },
   {
     id: 'asset-spray-paint',
-    title: '3D Spray Paint Can',
-    category: '3D Asset',
+    title: 'Bald Eagle Studio Cutout',
+    category: 'NB3 Wildlife',
     content: (
       <img
-        src="/images/downloads/spray_paint_bottles.webp"
-        alt="3D Spray Paint Can"
+        src="/images/studio-2026/nb3-bird-bald-eagle.webp"
+        alt="American Bald Eagle Transparent Cutout"
         className="w-full h-full object-contain p-1.5"
         loading="lazy"
       />
@@ -313,12 +313,12 @@ const ROW_1_STUDIO_ASSETS: StudioAsset[] = [
   },
   {
     id: 'asset-barrel-3d',
-    title: '3D Industrial Barrel',
-    category: '3D Prop',
+    title: 'Kohaku Koi Carp Cutout',
+    category: 'NB3 Marine',
     content: (
       <img
-        src="/images/downloads/barrel_01.webp"
-        alt="3D Industrial Barrel"
+        src="/images/studio-2026/nb3-fish-koi-kohaku.webp"
+        alt="Japanese Kohaku Koi Carp Cutout"
         className="w-full h-full object-contain p-1.5"
         loading="lazy"
       />
@@ -383,12 +383,12 @@ const ROW_1_STUDIO_ASSETS: StudioAsset[] = [
   },
   {
     id: 'asset-duck-3d',
-    title: '3D Rubber Duck',
-    category: '3D Asset',
+    title: '3D Astronaut Corgi Mascot',
+    category: 'NB3 3D Mascot',
     content: (
       <img
-        src="/images/downloads/rubber_duck_toy.webp"
-        alt="3D Rubber Duck Toy"
+        src="/images/studio-2026/nb3-msc3-astronaut-corgi.webp"
+        alt="3D Astronaut Corgi Mascot Cutout"
         className="w-full h-full object-contain p-1.5"
         loading="lazy"
       />
@@ -463,12 +463,12 @@ const ROW_2_STUDIO_ASSETS: StudioAsset[] = [
   },
   {
     id: 'asset-club-cyan',
-    title: '3D Cyan Club',
-    category: '3D Asset',
+    title: 'Scarlet Macaw Cutout',
+    category: 'NB3 Wildlife',
     content: (
       <img
-        src="/images/downloads/club_1.png"
-        alt="3D Cyan Club"
+        src="/images/studio-2026/nb3-bird-scarlet-macaw.webp"
+        alt="Scarlet Macaw Transparent Cutout"
         className="w-full h-full object-contain p-1.5"
         loading="lazy"
       />
@@ -528,12 +528,12 @@ const ROW_2_STUDIO_ASSETS: StudioAsset[] = [
   },
   {
     id: 'asset-hatchet-3d',
-    title: '3D Steel Hatchet',
-    category: '3D Prop',
+    title: 'Halfmoon Betta Cutout',
+    category: 'NB3 Marine',
     content: (
       <img
-        src="/images/downloads/hatchet.webp"
-        alt="3D Steel Hatchet"
+        src="/images/studio-2026/nb3-fish-betta-siamese.webp"
+        alt="Halfmoon Siamese Betta Cutout"
         className="w-full h-full object-contain p-1.5"
         loading="lazy"
       />
@@ -598,12 +598,12 @@ const ROW_2_STUDIO_ASSETS: StudioAsset[] = [
   },
   {
     id: 'asset-club-gold',
-    title: '3D Molten Club',
-    category: '3D Asset',
+    title: '3D Rocket Buddy Mascot',
+    category: 'NB3 3D Mascot',
     content: (
       <img
-        src="/images/downloads/club_2.png"
-        alt="3D Molten Club"
+        src="/images/studio-2026/nb3-msc2-rocket-buddy.webp"
+        alt="3D Rocket Buddy Mascot Cutout"
         className="w-full h-full object-contain p-1.5"
         loading="lazy"
       />
@@ -835,8 +835,8 @@ export const Features: React.FC = () => {
               {/* Full-bleed live Dashboard model-switching video */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
                 <img
-                  src="/images/multi-model-synthesis-poster.webp?v=2"
-                  alt="Kreathief Dashboard switching between AI image models"
+                  src="/images/multi-model-synthesis-poster.webp?v=3"
+                  alt="Kreathief Studio switching between AI image models"
                   width={1280}
                   height={720}
                   loading="lazy"
@@ -844,9 +844,9 @@ export const Features: React.FC = () => {
                   className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-1000"
                 />
                 <LazyAutoPlayVideo
-                  webmSrc="/videos/multi-model-synthesis.webm?v=2"
-                  mp4Src="/videos/multi-model-synthesis.mp4?v=2"
-                  poster="/images/multi-model-synthesis-poster.webp?v=2"
+                  webmSrc="/videos/multi-model-synthesis.webm?v=3"
+                  mp4Src="/videos/multi-model-synthesis.mp4?v=3"
+                  poster="/images/multi-model-synthesis-poster.webp?v=3"
                   onReady={() => setIsMultiModelVideoLoaded(true)}
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.02] transition-opacity duration-1000 ${
                     isMultiModelVideoLoaded ? 'opacity-100' : 'opacity-0'
@@ -891,8 +891,8 @@ export const Features: React.FC = () => {
               {/* Full-bleed media reaching all edges and rounded corners with no black tint */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
                 <OptimizedPicture
-                  src="/images/landing_feature_magic_erase.webp"
-                  avifSrc="/images/landing_feature_magic_erase.avif"
+                  src="/images/landing_feature_magic_erase.webp?v=3"
+                  avifSrc="/images/landing_feature_magic_erase.avif?v=3"
                   alt="Neural Magic Erase"
                   width={400}
                   height={440}
@@ -901,9 +901,9 @@ export const Features: React.FC = () => {
                   className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
                 />
                 <LazyAutoPlayVideo
-                  webmSrc="/videos/neural-magic-erase.webm"
-                  mp4Src="/videos/neural-magic-erase.mp4"
-                  poster="/images/landing_feature_magic_erase.webp"
+                  webmSrc="/videos/neural-magic-erase.webm?v=3"
+                  mp4Src="/videos/neural-magic-erase.mp4?v=3"
+                  poster="/images/landing_feature_magic_erase.webp?v=3"
                   onReady={() => setIsMagicEraseVideoLoaded(true)}
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
                     isMagicEraseVideoLoaded ? 'opacity-100' : 'opacity-0'
@@ -938,8 +938,8 @@ export const Features: React.FC = () => {
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
                 {/* Fallback image that stays if internet is slow or before video loads */}
                 <OptimizedPicture
-                  src="/images/feature_cutout_mockup_1772615585150.webp"
-                  avifSrc="/images/feature_cutout_mockup_1772615585150.avif"
+                  src="/images/feature_cutout_mockup_1772615585150.webp?v=3"
+                  avifSrc="/images/feature_cutout_mockup_1772615585150.avif?v=3"
                   alt="Alpha Masking & Cutout"
                   width={400}
                   height={440}
@@ -950,9 +950,9 @@ export const Features: React.FC = () => {
 
                 {/* Video loaded & played lazily once near viewport */}
                 <LazyAutoPlayVideo
-                  webmSrc="/videos/alpha-masking-cutout.webm"
-                  mp4Src="/videos/alpha-masking-cutout.mp4"
-                  poster="/images/feature_cutout_mockup_1772615585150.webp"
+                  webmSrc="/videos/alpha-masking-cutout.webm?v=3"
+                  mp4Src="/videos/alpha-masking-cutout.mp4?v=3"
+                  poster="/images/feature_cutout_mockup_1772615585150.webp?v=3"
                   onReady={() => setIsCutoutVideoLoaded(true)}
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
                     isCutoutVideoLoaded ? 'opacity-100' : 'opacity-0'
@@ -1051,8 +1051,8 @@ export const Features: React.FC = () => {
               {/* Full-bleed background video covering the entire box, all edges, and rounded corners */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
                 <OptimizedPicture
-                  src="/images/poster_subpixel_bezier.webp"
-                  avifSrc="/images/poster_subpixel_bezier.avif"
+                  src="/images/poster_subpixel_bezier.webp?v=3"
+                  avifSrc="/images/poster_subpixel_bezier.avif?v=3"
                   alt="Sub-Pixel Bezier Vector Engine"
                   width={900}
                   height={440}
@@ -1061,9 +1061,9 @@ export const Features: React.FC = () => {
                   className="absolute inset-0 w-full h-full object-cover object-center"
                 />
                 <LazyAutoPlayVideo
-                  webmSrc="/videos/subpixel-bezier.webm"
-                  mp4Src="/videos/subpixel-bezier.mp4"
-                  poster="/images/poster_subpixel_bezier.webp"
+                  webmSrc="/videos/subpixel-bezier.webm?v=3"
+                  mp4Src="/videos/subpixel-bezier.mp4?v=3"
+                  poster="/images/poster_subpixel_bezier.webp?v=3"
                   className="relative w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
                 />
                 {/* Contrast scrim so white headline and body copy stay legible over bright animation frames */}

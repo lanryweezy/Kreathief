@@ -30,17 +30,21 @@ import {
   synthesizeBrandRemixedVariantsFromAST,
 } from '../../services/designReverseEngine';
 import { multiplyHeroToOmnichannelCampaign, type CampaignMultiplierResult } from '../../services/omnichannelMultiplier';
-import {
-  rebuildArtboardsFromMotionBlueprint,
-  selectMotionBlueprintForPrompt,
-} from '../../services/motionBlueprintEngine';
-import { generateStaticAdBatch, AD_BATCH_PRODUCT_PRESETS } from '../../services/adBatchEngine';
-import { generateLaunchDropKit } from '../../services/launchDropEngine';
-import { computeDefaultChromePadding, computeFitRectViewport } from '../../utils/viewportZoom';
-import { tidyUpLayers } from '../../utils/layoutUtils';
 import { registerAiArtboardBaseline } from '../../services/aiDirector/evoDesignBrandBrain';
 import { detectUserSkillProfile } from '../../services/skillLevelDetector';
 import type { HybridExplodeResult, LayerExplodeMode } from '../../services/hybridLayerExploder';
+import { handleA2UIUserAction } from './aiRoutes/a2uiActionRoute';
+import { handleCritiqueAuditRoute } from './aiRoutes/critiqueAuditRoute';
+import { handleCopilotMutationRoute } from './aiRoutes/copilotMutationRoute';
+import { handleSpecializedPanelRoute } from './aiRoutes/specializedPanelRoute';
+import { handleOrchestratorGenerateRoute } from './aiRoutes/orchestratorGenerateRoute';
+import { classifyDesignIntentWithModel } from '../../services/aiDirector/intentClassifier';
+import {
+  getActiveArtboard,
+  getActiveBrandKit,
+  type UnifiedStoreGet as StoreGet,
+  type UnifiedStoreSet as StoreSet,
+} from './aiRoutes/sharedHelpers';
 
 const DEFAULT_REMIX_FACET_CONTROLS_LITERAL: RemixFacetControls = {
   layoutFidelity: 85,
@@ -49,23 +53,15 @@ const DEFAULT_REMIX_FACET_CONTROLS_LITERAL: RemixFacetControls = {
   surfaceFX: 'flat',
 };
 import {
-  ART_DIRECTION_RATIO_OPTIONS,
   buildArtDirectionA2UISurface,
   buildBillingUpgradeA2UISurface,
   buildBrandGuardrailA2UISurface,
-  buildLivePropertyA2UISurface,
   buildPostExplodeA2UISurface,
-  refreshLiveContrastInSurface,
   type A2UISurface,
   type A2UIUserAction,
 } from '../../services/a2uiProtocol';
 import { geoService } from '../../services/geoService';
-import {
-  auditArtboardAgainstBrandKit,
-  enforceBrandKitGuardrails,
-  type BrandGuardrailAuditResult,
-} from '../../services/brandGuardrailsEngine';
-import { computeWcagContrastRatio } from '../../services/canvasDesignLinter';
+import { auditArtboardAgainstBrandKit, type BrandGuardrailAuditResult } from '../../services/brandGuardrailsEngine';
 import { log } from '../../utils/log';
 
 export type UnifiedExecutionRoute =
@@ -252,123 +248,6 @@ function mergeBriefIntoMemory(
         ? Array.from(new Set([...(base.negative_constraints || []), ...brief.negativeConstraints]))
         : base.negative_constraints,
   };
-}
-
-type StoreSet = (partial: Partial<StoreState> | ((state: StoreState) => Partial<StoreState>)) => void;
-type StoreGet = () => StoreState;
-
-function getActiveBrandKit(state: StoreState) {
-  if (!state.activeBrandKitId || state.useBrandInPrompts === false) {
-    return null;
-  }
-  return (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null;
-}
-
-function getActiveArtboard(state: StoreState) {
-  return (state.artboards || []).find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0] || null;
-}
-
-function resolveSurfaceFxPatch(fxId: string): Record<string, any> {
-  switch (fxId) {
-    case 'liquid-chrome':
-      return {
-        metallicFinish: { enabled: true, style: 'silver', shine: 0.9 },
-        gradient: { enabled: true, type: 'linear', angle: 135, colors: ['#F8FAFC', '#94A3B8', '#E2E8F0', '#475569'] },
-        shadow: { color: 'rgba(0,0,0,0.55)', blur: 18, offsetX: 0, offsetY: 6 },
-      };
-    case 'gold-chrome':
-      return {
-        color: '#FDE047',
-        metallicFinish: { enabled: true, style: 'gold', shine: 0.92 },
-        gradient: { enabled: true, type: 'linear', angle: 135, colors: ['#FEF08A', '#D4AF37', '#FDE68A', '#854D0E'] },
-        shadow: { color: 'rgba(133,77,14,0.5)', blur: 16, offsetX: 0, offsetY: 5 },
-      };
-    case 'neon-glow':
-      return {
-        color: '#38BDF8',
-        metallicFinish: undefined,
-        gradient: undefined,
-        shadow: { color: 'rgba(56,189,248,0.85)', blur: 24, offsetX: 0, offsetY: 0 },
-        stroke: { enabled: true, color: '#E0F2FE', width: 1 },
-      };
-    case 'hard-shadow':
-      return {
-        metallicFinish: undefined,
-        shadow: { color: 'rgba(0,0,0,0.85)', blur: 0, offsetX: 6, offsetY: 6 },
-      };
-    case 'flat':
-    default:
-      return {
-        metallicFinish: undefined,
-        gradient: undefined,
-        shadow: undefined,
-      };
-  }
-}
-
-function triggerBrowserBlobDownload(blob: Blob, filename: string) {
-  if (typeof document === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
-    return;
-  }
-  const dlUrl = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = dlUrl;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
-}
-
-function repairPrintPreflightBoard(artboard: any) {
-  const w = artboard.width || 1080;
-  const h = artboard.height || 1080;
-  let repairedCount = 0;
-
-  const layers = (artboard.layers || []).map((layer: any) => {
-    let next = layer;
-    if (layer.type === 'text' && (layer.fontSize || 16) < 12) {
-      next = { ...next, fontSize: 14 };
-      repairedCount++;
-    }
-    const lw = next.width || 0;
-    const lh = next.height || 0;
-    if (lw > 0 && lh > 0) {
-      const ix = Math.max(0, Math.min((next.x || 0) + lw, w) - Math.max(next.x || 0, 0));
-      const iy = Math.max(0, Math.min((next.y || 0) + lh, h) - Math.max(next.y || 0, 0));
-      if ((ix * iy) / (lw * lh) < 0.5) {
-        const clampedX = Math.max(24, Math.min(Math.max(24, w - lw - 24), next.x || 0));
-        const clampedY = Math.max(24, Math.min(Math.max(24, h - lh - 24), next.y || 0));
-        next = { ...next, x: clampedX, y: clampedY };
-        repairedCount++;
-      }
-    }
-    return next;
-  });
-
-  return { artboard: { ...artboard, layers }, repairedCount };
-}
-
-function resolveTargetLayerForCopilot(state: StoreState, prompt: string) {
-  const board = getActiveArtboard(state);
-  if (!board || !Array.isArray(board.layers) || board.layers.length === 0) {
-    return null;
-  }
-  const selectedId = state.selectedLayerIds?.[0];
-  if (selectedId) {
-    const found = board.layers.find((l: any) => l.id === selectedId);
-    if (found) {
-      return found;
-    }
-  }
-  const textLayers = board.layers.filter((l: any) => l.type === 'text');
-  if (
-    textLayers.length > 0 &&
-    /\b(headline|title|heading|subhead|text|font|copy|pop|contrast|spacing|word|tagline)\b/i.test(prompt)
-  ) {
-    return textLayers.reduce((best: any, cur: any) => ((cur.fontSize || 0) > (best.fontSize || 0) ? cur : best));
-  }
-  return textLayers[0] || board.layers[board.layers.length - 1] || null;
 }
 
 /**
@@ -598,481 +477,7 @@ export function createUnifiedAISlice(
     },
 
     handleA2UIAction: async (userAction: A2UIUserAction) => {
-      const state = get();
-      const { surfaceId, action, payload = {}, dataModel } = userAction;
-
-      const MUTATING_A2UI_ACTIONS = new Set([
-        'post_explode.edit_copy',
-        'post_explode.translate_copy',
-        'post_explode.apply_brand_kit',
-        'post_explode.multiply_campaign',
-        'layer.update_prop',
-        'layer.apply_surface_fx',
-        'layer.fix_contrast',
-        'guardrail.fix_all',
-      ]);
-      const tracksGroupedUndo = MUTATING_A2UI_ACTIONS.has(action);
-      if (tracksGroupedUndo) {
-        get().captureGroupedSnapshot?.(`a2ui:${surfaceId}`);
-        state.beginBatch?.();
-      }
-
-      let mutatedCanvas = false;
-      const runA2UIActionBody = async () => {
-        if (
-          action === 'art_direction.select_palette' ||
-          action === 'art_direction.select_ratio' ||
-          action === 'art_direction.select_mood' ||
-          action === 'art_direction.answer_field'
-        ) {
-          if (action === 'art_direction.answer_field') {
-            const fieldKey = String(payload.fieldKey || '');
-            const fieldVal = String(payload.value ?? '');
-            if (fieldKey) {
-              replaceSurfaceInState(surfaceId, (surf) => ({
-                ...surf,
-                dataModel: {
-                  ...surf.dataModel,
-                  answers: { ...((surf.dataModel.answers as Record<string, unknown>) || {}), [fieldKey]: fieldVal },
-                },
-              }));
-            }
-            return;
-          }
-          const patch: Record<string, unknown> = {};
-          if (payload.paletteId) {
-            patch.paletteId = payload.paletteId;
-          }
-          if (payload.value && action === 'art_direction.select_ratio') {
-            patch.aspectRatio = payload.value;
-          }
-          if (payload.value && action === 'art_direction.select_mood') {
-            patch.mood = payload.value;
-          }
-          get().updateA2UISurfaceData(surfaceId, patch);
-          return;
-        }
-
-        if (action === 'art_direction.dismiss') {
-          get().dismissA2UISurface(surfaceId);
-          get().dismissClarification?.();
-          return;
-        }
-
-        if (action === 'art_direction.apply_and_generate') {
-          const paletteList = (Array.isArray(dataModel.palettes) ? dataModel.palettes : []) as Array<{
-            id: string;
-            label: string;
-            colors: string[];
-          }>;
-          const selectedPalette = paletteList.find((p) => p.id === dataModel.paletteId) || paletteList[0];
-          const selectedRatio =
-            ART_DIRECTION_RATIO_OPTIONS.find((r) => r.id === dataModel.aspectRatio) || ART_DIRECTION_RATIO_OPTIONS[0];
-          const mood = String(dataModel.mood || 'Editorial Luxury');
-          const originalPrompt = String(dataModel.prompt || state.agentIntent || 'Design poster');
-          const fieldAnswers = (
-            dataModel.answers && typeof dataModel.answers === 'object' ? dataModel.answers : {}
-          ) as Record<string, string>;
-          const nonEmptyAnswers: Record<string, string> = {};
-          const answerClauses: string[] = [];
-          for (const [k, v] of Object.entries(fieldAnswers)) {
-            const clean = String(v || '').trim();
-            if (clean) {
-              nonEmptyAnswers[k] = clean;
-              answerClauses.push(`${k}: ${clean}`);
-            }
-          }
-
-          state.setCanvasSize?.({
-            name: selectedRatio.label,
-            width: selectedRatio.width,
-            height: selectedRatio.height,
-          });
-
-          const activeBoard = getActiveArtboard(get());
-          if (activeBoard && (!activeBoard.layers || activeBoard.layers.length === 0)) {
-            set((cur: any) => ({
-              artboards: (cur.artboards || []).map((ab: any) =>
-                ab.id === activeBoard.id ? { ...ab, width: selectedRatio.width, height: selectedRatio.height } : ab
-              ),
-            }));
-          }
-
-          get().updateCreativeBriefMemory({
-            palette: selectedPalette?.colors || [],
-            creative_direction: mood,
-            dimensions: { width: selectedRatio.width, height: selectedRatio.height },
-          });
-          get().dismissA2UISurface(surfaceId);
-
-          set((cur: any) => ({
-            agentAnswers: { ...(cur.agentAnswers || {}), ...nonEmptyAnswers, judgment: 'true' },
-            agentClarification: null,
-          }));
-
-          const extraInfo = answerClauses.length > 0 ? ` ${answerClauses.join('. ')}.` : '';
-          const directionPrompt = `Design brief: ${originalPrompt}.${extraInfo} Palette: ${selectedPalette ? `${selectedPalette.label} (${selectedPalette.colors.join(', ')})` : 'curated luxury'}. Size: ${selectedRatio.width}x${selectedRatio.height} (${selectedRatio.label}). Mood: ${mood}.`;
-
-          await get().runAgenticWorkflow(directionPrompt);
-          return;
-        }
-
-        if (action === 'art_direction.proceed_assumptions') {
-          get().dismissA2UISurface(surfaceId);
-          await get().proceedWithAssumptions?.();
-          return;
-        }
-
-        if (action === 'post_explode.edit_copy') {
-          const layerId = String(payload.layerId || '');
-          const text = String(payload.text ?? '');
-          if (layerId) {
-            mutatedCanvas = true;
-            state.updateLayer?.(layerId, { text } as any);
-            replaceSurfaceInState(surfaceId, (surf) => ({
-              ...surf,
-              dataModel: {
-                ...surf.dataModel,
-                copy: { ...((surf.dataModel.copy as Record<string, unknown>) || {}), [layerId]: text },
-              },
-            }));
-          }
-          return;
-        }
-
-        if (action === 'post_explode.translate_copy') {
-          const targetLanguage = String(payload.language || '').trim();
-          const activeBoard = getActiveArtboard(state);
-          if (!targetLanguage || !activeBoard) {
-            return;
-          }
-          const idSet = new Set<string>(
-            Array.isArray(dataModel.explodedTextLayerIds) ? (dataModel.explodedTextLayerIds as string[]) : []
-          );
-          const targetTexts = (activeBoard.layers || []).filter(
-            (l: any) => l.type === 'text' && (idSet.size === 0 || idSet.has(l.id))
-          ) as any[];
-          const shapeIdSet = new Set<string>(
-            Array.isArray(dataModel.explodedShapeLayerIds) ? (dataModel.explodedShapeLayerIds as string[]) : []
-          );
-          const targetShapes = (activeBoard.layers || []).filter(
-            (l: any) => shapeIdSet.has(l.id) && (l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill')
-          ) as any[];
-
-          const { localizeExtractedTextLayers } = await import('../../services/hybridLayerExploder');
-          const localized = await localizeExtractedTextLayers(targetTexts, targetShapes, targetLanguage);
-          const byId = new Map(localized.map((tl) => [tl.id, tl]));
-          const nextCopyMap: Record<string, string> = {
-            ...((dataModel.copy as Record<string, string>) || {}),
-          };
-          localized.forEach((tl) => {
-            nextCopyMap[tl.id] = tl.text;
-          });
-
-          mutatedCanvas = true;
-          set((cur: any) => ({
-            artboards: (cur.artboards || []).map((ab: any) =>
-              ab.id === activeBoard.id
-                ? {
-                    ...ab,
-                    layers: (ab.layers || []).map((l: any) => byId.get(l.id) || l),
-                  }
-                : ab
-            ),
-          }));
-          replaceSurfaceInState(surfaceId, (surf) => ({
-            ...surf,
-            dataModel: { ...surf.dataModel, copy: nextCopyMap },
-          }));
-          state.addToast?.(`Translated ${localized.length} text layer(s) to ${targetLanguage}.`, 'success');
-          return;
-        }
-
-        if (action === 'post_explode.apply_brand_kit') {
-          const activeBoard = getActiveArtboard(state);
-          const brandKit = getActiveBrandKit(state);
-          if (!activeBoard || !brandKit) {
-            return;
-          }
-          const textIdSet = new Set<string>(
-            Array.isArray(dataModel.explodedTextLayerIds) ? (dataModel.explodedTextLayerIds as string[]) : []
-          );
-          const shapeIdSet = new Set<string>(
-            Array.isArray(dataModel.explodedShapeLayerIds) ? (dataModel.explodedShapeLayerIds as string[]) : []
-          );
-          const clonedTexts = (activeBoard.layers || [])
-            .filter((l: any) => l.type === 'text' && (textIdSet.size === 0 || textIdSet.has(l.id)))
-            .map((l: any) => ({ ...l }));
-          const clonedShapes = (activeBoard.layers || [])
-            .filter(
-              (l: any) => shapeIdSet.has(l.id) && (l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill')
-            )
-            .map((l: any) => ({ ...l }));
-
-          const { applyBrandKitToExplodedLayers } = await import('../../services/hybridLayerExploder');
-          applyBrandKitToExplodedLayers(clonedShapes, clonedTexts, brandKit);
-          const byId = new Map<string, any>([
-            ...clonedTexts.map((t: any) => [t.id, t] as const),
-            ...clonedShapes.map((s: any) => [s.id, s] as const),
-          ]);
-
-          mutatedCanvas = true;
-          state.saveToHistory?.();
-          set((cur: any) => ({
-            artboards: (cur.artboards || []).map((ab: any) =>
-              ab.id === activeBoard.id ? { ...ab, layers: (ab.layers || []).map((l: any) => byId.get(l.id) || l) } : ab
-            ),
-          }));
-          state.addToast?.(`Applied "${brandKit.name}" Brand Kit to exploded layers.`, 'success');
-          return;
-        }
-
-        if (action === 'post_explode.export_psd') {
-          const activeBoard = getActiveArtboard(state);
-          if (!activeBoard) {
-            return;
-          }
-          const { exportLayersToPsd } = await import('../../services/psdService');
-          const blob = await exportLayersToPsd(
-            activeBoard.width || 1080,
-            activeBoard.height || 1080,
-            activeBoard.layers || []
-          );
-          const safeName = String(dataModel.sourceLayerName || activeBoard.name || 'kreathief-layers').replace(
-            /[^a-z0-9-_]/gi,
-            '_'
-          );
-          triggerBrowserBlobDownload(blob, `${safeName}.psd`);
-          state.addToast?.('Exported multi-layer .PSD file.', 'success');
-          return;
-        }
-
-        if (action === 'post_explode.export_video') {
-          const activeBoard = getActiveArtboard(state);
-          if (!activeBoard) {
-            return;
-          }
-          const clonedLayers = (activeBoard.layers || []).map((l: any) => ({ ...l }));
-          const imageLayers = clonedLayers.filter((l: any) => l.type === 'image');
-          const bgLayer = imageLayers[0] || ({} as any);
-          const objLayers = imageLayers.slice(1);
-          const shapeLayers = clonedLayers.filter(
-            (l: any) => l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill'
-          );
-          const textLayers = clonedLayers.filter((l: any) => l.type === 'text');
-          const { applyKineticPosterChoreography } = await import('../../services/hybridLayerExploder');
-          applyKineticPosterChoreography(bgLayer, objLayers, shapeLayers, textLayers);
-          const animatedBoard = { ...activeBoard, layers: clonedLayers };
-          set((cur: any) => ({
-            artboards: (cur.artboards || []).map((ab: any) => (ab.id === activeBoard.id ? animatedBoard : ab)),
-          }));
-          const { exportArtboardToVideo, getSupportedVideoMimeType } =
-            await import('../../services/videoExportService');
-          const blob = await exportArtboardToVideo(animatedBoard, { fps: 30, durationSeconds: 4, scale: 1 });
-          const ext = getSupportedVideoMimeType().includes('mp4') ? 'mp4' : 'webm';
-          const safeName = String(dataModel.sourceLayerName || activeBoard.name || 'kreathief-kinetic').replace(
-            /[^a-z0-9-_]/gi,
-            '_'
-          );
-          triggerBrowserBlobDownload(blob, `${safeName}.${ext}`);
-          state.addToast?.(`Exported animated kinetic video (.${ext}).`, 'success');
-          return;
-        }
-
-        if (action === 'post_explode.multiply_campaign') {
-          const campRes = get().multiplyActiveArtboardCampaign();
-          if (campRes) {
-            mutatedCanvas = true;
-          }
-          return;
-        }
-
-        if (action === 'layer.update_prop') {
-          const layerId = String(dataModel.layerId || '');
-          const propKey = String(payload.propKey || '');
-          const value = payload.value;
-          if (!layerId || !propKey) {
-            return;
-          }
-          const patch: Record<string, any> =
-            propKey === 'opacityPct'
-              ? { opacity: Math.max(0.05, Math.min(1, Number(value) / 100)) }
-              : { [propKey]: value };
-          mutatedCanvas = true;
-          state.updateLayer?.(layerId, patch);
-
-          if (propKey === 'color') {
-            const bg = String(
-              dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D'
-            );
-            replaceSurfaceInState(surfaceId, (surf) => refreshLiveContrastInSurface(surf, String(value), bg));
-          } else {
-            get().updateA2UISurfaceData(surfaceId, { [propKey]: value });
-          }
-          return;
-        }
-
-        if (action === 'layer.apply_surface_fx') {
-          const layerId = String(dataModel.layerId || '');
-          const fxId = String(payload.value || 'flat');
-          if (!layerId) {
-            return;
-          }
-          mutatedCanvas = true;
-          const fxPatch = resolveSurfaceFxPatch(fxId);
-          state.updateLayer?.(layerId, fxPatch);
-          const bg = String(
-            dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D'
-          );
-          if (typeof fxPatch.color === 'string') {
-            replaceSurfaceInState(surfaceId, (surf) =>
-              refreshLiveContrastInSurface(
-                { ...surf, dataModel: { ...surf.dataModel, surfaceFX: fxId } },
-                fxPatch.color,
-                bg
-              )
-            );
-          } else {
-            get().updateA2UISurfaceData(surfaceId, { surfaceFX: fxId });
-          }
-          return;
-        }
-
-        if (action === 'layer.fix_contrast') {
-          const layerId = String(dataModel.layerId || '');
-          if (!layerId) {
-            return;
-          }
-          mutatedCanvas = true;
-          const bg = String(
-            dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D'
-          );
-          const whiteRatio = computeWcagContrastRatio('#FFFFFF', bg) ?? 1;
-          const darkRatio = computeWcagContrastRatio('#0B0B0D', bg) ?? 1;
-          const bestColor = whiteRatio >= darkRatio ? '#FFFFFF' : '#0B0B0D';
-          state.updateLayer?.(layerId, { color: bestColor } as any);
-          replaceSurfaceInState(surfaceId, (surf) => refreshLiveContrastInSurface(surf, bestColor, bg));
-          state.addToast?.(`Updated fill to ${bestColor} for WCAG AA/AAA contrast.`, 'success');
-          return;
-        }
-
-        if (action === 'layer.trigger_explode') {
-          const layerId = String(dataModel.layerId || '');
-          await get().explodeImageLayer(layerId || undefined);
-          return;
-        }
-
-        if (action === 'guardrail.select_layer') {
-          const layerId = String(payload.layerId || '');
-          if (layerId) {
-            state.selectLayer?.(layerId);
-          }
-          return;
-        }
-
-        if (action === 'guardrail.fix_all') {
-          const activeBoard = getActiveArtboard(state);
-          if (!activeBoard) {
-            return;
-          }
-          mutatedCanvas = true;
-          const brandKit = getActiveBrandKit(state);
-          state.saveToHistory?.();
-
-          const { artboard: brandRepaired } = enforceBrandKitGuardrails(activeBoard, brandKit);
-          const { artboard: fullyRepaired } = repairPrintPreflightBoard(brandRepaired);
-
-          set((cur: any) => ({
-            artboards: (cur.artboards || []).map((ab: any) => (ab.id === activeBoard.id ? fullyRepaired : ab)),
-          }));
-
-          const nextSurface = buildBrandGuardrailA2UISurface({
-            artboard: fullyRepaired,
-            brandKit,
-          });
-          const rebuilt: A2UISurface = { ...nextSurface, surfaceId, hasMutations: true };
-          replaceSurfaceInState(surfaceId, () => rebuilt);
-          state.addToast?.(`Repaired board (${rebuilt.dataModel.score}/100 on Brand & Print Preflight).`, 'success');
-          return;
-        }
-
-        if (action === 'guardrail.export_print_pdf') {
-          const activeBoard = getActiveArtboard(state);
-          if (!activeBoard) {
-            return;
-          }
-          const { exportToPrintPDF } = await import('../../services/exportService');
-          await exportToPrintPDF(
-            activeBoard.width || 1080,
-            activeBoard.height || 1080,
-            activeBoard.layers || [],
-            activeBoard.name || 'kreathief-print',
-            { bleed: true, cropMarks: true, cmyk: true } as any
-          );
-          state.addToast?.('Exported 300 DPI Print PDF with 3mm bleed & crop marks.', 'success');
-          return;
-        }
-
-        if (action === 'billing.select_tier') {
-          const planTier = String(payload.value || 'pro_monthly');
-          get().updateA2UISurfaceData(surfaceId, { planTier });
-          return;
-        }
-
-        if (action === 'billing.checkout_paystack') {
-          const planTier = String(dataModel.planTier || 'pro_monthly') as any;
-          try {
-            const { billingService } = await import('../../services/billingService');
-            const checkoutUrl = await billingService.createPaystackCheckout(undefined, planTier);
-            billingService.redirectToCheckout(checkoutUrl);
-          } catch (err: any) {
-            state.addToast?.(err?.message || 'Could not start Paystack checkout.', 'error');
-          }
-          return;
-        }
-
-        if (action === 'billing.checkout_stripe') {
-          const planTier = String(dataModel.planTier || 'pro_monthly');
-          const priceId =
-            planTier === 'pro_annual'
-              ? 'price_pro_annual'
-              : planTier === 'credit_pack'
-                ? 'price_credit_pack'
-                : 'price_pro_monthly';
-          try {
-            const { billingService } = await import('../../services/billingService');
-            const checkoutUrl = await billingService.createStripeCheckout(priceId);
-            billingService.redirectToCheckout(checkoutUrl);
-          } catch (err: any) {
-            state.addToast?.(err?.message || 'Could not start Stripe checkout.', 'error');
-          }
-          return;
-        }
-
-        if (action === 'billing.open_pricing_modal') {
-          (state as any).setShowPricingModal?.(true);
-        }
-      };
-
-      try {
-        await runA2UIActionBody();
-      } finally {
-        if (tracksGroupedUndo) {
-          // captureGroupedSnapshot already recorded the single pre-surface snapshot;
-          // release the batch suppression without pushing a duplicate per-action entry.
-          set((cur: any) => {
-            const nextDepth = Math.max(0, (cur.__batchDepth || 1) - 1);
-            return {
-              __batchDepth: nextDepth,
-              __hasPendingBatchChange: false,
-              __batchPreSnapshot: nextDepth === 0 ? null : cur.__batchPreSnapshot,
-            };
-          });
-          if (mutatedCanvas) {
-            replaceSurfaceInState(surfaceId, (surf) => (surf.hasMutations ? surf : { ...surf, hasMutations: true }));
-          }
-        }
-      }
+      await handleA2UIUserAction({ userAction, get, set, replaceSurfaceInState });
     },
 
     setRemixFacetControls: (patch: Partial<RemixFacetControls>) => {
@@ -1628,9 +1033,10 @@ export function createUnifiedAISlice(
       }
 
       // Phase 5 #10: Design Critique & Coaching Mode (Pinpoint top 3 visual weaknesses + 1-click "Fix All 3")
-      const isFixAllCritiqueReply = /^apply\s+all\s+3\s+senior\s+art\s+director\s+critique\s+fixes/i.test(
-        effectivePrompt
-      );
+      const isFixAllCritiqueReply =
+        /^apply\s+all\s+\d+\s+(?:automatic\s+(?:layout|design\s+check)|senior\s+art\s+director\s+critique)\s+fixes/i.test(
+          effectivePrompt
+        );
       if (isFixAllCritiqueReply && activeArtboard && activeLayerCount > 0) {
         const beforeArtboards = structuredClone(get().artboards || []);
         const beforeLayers = structuredClone(activeArtboard.layers);
@@ -1655,7 +1061,7 @@ export function createUnifiedAISlice(
         get().addMessage({
           id: uuidv4(),
           role: 'assistant',
-          content: `Applied all ${report.weaknesses.length} Senior Art Director fixes across ${applied.fixedIds.length} layer(s). Hold Compare to flash Before vs. After or click Revert anytime.`,
+          content: `Applied all ${report.weaknesses.length} automatic layout fixes across ${applied.fixedIds.length} layer(s). Hold Compare to flash Before vs. After or click Revert anytime.`,
           timestamp: Date.now(),
           didMutate: true,
           turnCheckpoint: checkpoint,
@@ -1670,7 +1076,7 @@ export function createUnifiedAISlice(
             decision: 'in_place_transform',
             confidence: 1.0,
             latencyMs: 1,
-            reasoningBrief: 'Executed 1-click Fix All 3 Senior Art Director critique repairs',
+            reasoningBrief: 'Executed 1-click Fix All 3 Automatic Design Check repairs',
             source: 'local_fast_kernel',
           },
           route: 'critique_audit',
@@ -1680,6 +1086,7 @@ export function createUnifiedAISlice(
 
       if (
         isDesignCritiqueCoachingRequest(effectivePrompt) &&
+        !/\b(wcag|accessibility|a11y|color\s*blind)\b/i.test(effectivePrompt) &&
         activeArtboard &&
         activeLayerCount > 0 &&
         !options?.forceRoute
@@ -1700,7 +1107,7 @@ export function createUnifiedAISlice(
             decision: 'accessibility_audit',
             confidence: 0.98,
             latencyMs: 1,
-            reasoningBrief: `Senior Art Director Critique Mode (${report.rubric.overallScore}/100, ${report.weaknesses.length} weaknesses pinpointed)`,
+            reasoningBrief: `Automatic Design Check (${report.rubric.overallScore}/100, ${report.weaknesses.length} weaknesses pinpointed)`,
             source: 'local_fast_kernel',
           },
           route: 'critique_audit',
@@ -1843,13 +1250,34 @@ export function createUnifiedAISlice(
         return decision;
       }
 
-      // 2. Central System One classification (single source of truth)
-      const intentResult = classifyUserIntentFast({
+      // 2. Central System One + Small Schema-Enforced Model Intent Classifier (#16)
+      let intentResult = classifyUserIntentFast({
         prompt: trimmed,
         hasStyleReference,
         activeLayerCount,
         canvasSize,
       });
+
+      if (!options?.forceRoute && intentResult.confidence < 0.85) {
+        const llmStart = performance.now();
+        const llmIntent = await classifyDesignIntentWithModel(trimmed, {
+          hasCanvasLayers: activeLayerCount > 0,
+          hasSelectedLayer: Boolean((state.selectedLayerIds || []).length > 0),
+          hasStyleReference,
+          activeLayerCount,
+          canvasSize,
+          activeTab: String(state.activeTab || ''),
+        });
+        if (llmIntent.classifierSource === 'llm' && llmIntent.confidence >= intentResult.confidence) {
+          intentResult = {
+            decision: llmIntent.mappedLegacyCategory,
+            confidence: llmIntent.confidence,
+            latencyMs: Math.round(performance.now() - llmStart),
+            reasoningBrief: `${llmIntent.reason} (${llmIntent.modelUsed}, ${llmIntent.promptVersion})`,
+            source: 'cloud_decision_model',
+          };
+        }
+      }
 
       const pathwayResult = routeGenerativePathwayFast(intentResult.decision);
       const hasLayerMention = /(?:^|\s)@(?:"[^"]{1,60}"|[A-Za-z0-9_-]{2,40})/.test(trimmed);
@@ -1910,463 +1338,46 @@ export function createUnifiedAISlice(
         }
       }
 
-      // 3. Deterministic pipeline dispatch
+      // 3. Per-route modular dispatch (#19)
       switch (route) {
         case 'critique_audit': {
-          await get().analyzeDesignEnhanced();
-          const curState = get();
-          const curBoard = getActiveArtboard(curState);
-          const bk = getActiveBrandKit(curState);
-          if (curBoard && bk && auditArtboardAgainstBrandKit(curBoard, bk).violations.length > 0) {
-            curState.runBrandGuardrailA2UIAudit();
-          }
+          await handleCritiqueAuditRoute({ trimmed, now, get });
           break;
         }
         case 'copilot_mutation': {
-          const wantsTidyUp =
-            /\b(tidy\s*up|clean\s*up\s*(?:the\s*)?spacing|align\s+and\s+distribute|auto-align\s+layers|fix\s+layer\s+spacing)\b/i.test(
-              trimmed
-            );
-          if (wantsTidyUp) {
-            const curState = get();
-            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
-            const board = getActiveArtboard(curState);
-            const boardLayers = Array.isArray(board?.layers) ? board.layers : [];
-            const selectedIds = new Set(curState.selectedLayerIds || []);
-            const selectedTargets = boardLayers.filter((l: any) => selectedIds.has(l.id) && !l.locked);
-            const fallbackTargets = boardLayers.filter(
-              (l: any) => l.visible !== false && !l.locked && !/\b(bg|background|backdrop|canvas)\b/i.test(l.name || '')
-            );
-            const targets = selectedTargets.length >= 3 ? selectedTargets : fallbackTargets;
-
-            if (targets.length >= 3) {
-              const updatesArr = tidyUpLayers(targets);
-              const patchMap: Record<string, any> = {};
-              updatesArr.forEach((u) => {
-                patchMap[u.id] = u.changes;
-              });
-              curState.saveToHistory?.();
-              curState.updateLayers?.(patchMap);
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content: `Tidied up spacing and alignment across ${targets.length} layers on the active artboard (0 credits). Press Ctrl+Z or click Undo if you want to revert.`,
-                timestamp: Date.now(),
-                didMutate: true,
-              });
-            } else {
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content:
-                  'Select or add at least 3 unlocked layers on the active artboard to run 1-click Tidy Up spacing.',
-                timestamp: Date.now(),
-                didMutate: false,
-              });
-            }
-            break;
-          }
-
-          await get().sendMessage(trimmed, options?.overridePin);
-          const afterState = get();
-          const hist = afterState.conversationHistory || [];
-          const latestMsg = hist[hist.length - 1];
-          if (latestMsg && latestMsg.role === 'assistant' && latestMsg.didMutate && !latestMsg.a2uiSurface) {
-            const targetLayer = resolveTargetLayerForCopilot(afterState, trimmed);
-            if (targetLayer) {
-              const curBoard = getActiveArtboard(afterState);
-              const propSurface = buildLivePropertyA2UISurface({
-                layer: targetLayer,
-                artboardBackgroundColor: curBoard?.backgroundColor,
-                brandKit: getActiveBrandKit(afterState),
-              });
-              upsertActiveSurface(propSurface, 'live_properties');
-              set((s: any) => ({
-                conversationHistory: (s.conversationHistory || []).map((m: ChatMessage) =>
-                  m.id === latestMsg.id ? { ...m, a2uiSurface: propSurface } : m
-                ),
-              }));
-            }
-          }
+          await handleCopilotMutationRoute({
+            trimmed,
+            now,
+            overridePin: options?.overridePin,
+            get,
+            set,
+            upsertActiveSurface,
+          });
           break;
         }
         case 'specialized_panel': {
-          const curState = get();
-          if (intentResult.decision === 'product_mockup') {
-            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
-            curState.setActiveTab?.(NavTab.MOCKUP);
-            curState.addMessage({
-              id: uuidv4(),
-              role: 'assistant',
-              content:
-                'Opened the 3D Mockup Studio for your active design. Pick a product surface to preview lighting, perspective warp, and print finishes.',
-              timestamp: Date.now(),
-              didMutate: false,
-            });
-            break;
-          } else if (intentResult.decision === 'text_effects_agent') {
-            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
-            const targetLayer = resolveTargetLayerForCopilot(curState, trimmed);
-            curState.setActiveTab?.(NavTab.TEXT_AGENT);
-            if (targetLayer && targetLayer.type === 'text') {
-              const lowerFx = trimmed.toLowerCase();
-              const fxId = lowerFx.includes('gold')
-                ? 'gold-chrome'
-                : lowerFx.includes('neon')
-                  ? 'neon-glow'
-                  : lowerFx.includes('shadow') || lowerFx.includes('3d')
-                    ? 'hard-shadow'
-                    : 'liquid-chrome';
-              const fxPatch = resolveSurfaceFxPatch(fxId);
-              curState.saveToHistory?.();
-              curState.updateLayer?.(targetLayer.id, fxPatch as any);
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content: `Applied ${fxId.replace('-', ' ')} surface FX directly to "${targetLayer.name || 'Headline'}" (0 credits) and opened the Text Effects studio for further curve, warp, and metallic fine-tuning.`,
-                timestamp: Date.now(),
-                didMutate: true,
-              });
-            } else {
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content:
-                  'Opened the Text Effects studio so you can apply curved warps, metallic/rhinestone finishes, and custom lettering.',
-                timestamp: Date.now(),
-                didMutate: false,
-              });
-            }
-            break;
-          } else if (intentResult.decision === 'video_generation') {
-            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
-            const wantsAutonomousFilm =
-              /\b(launch|create|build|make|generate|film|tour|reel|promo|teaser|video|motion\.md|blueprint|screenshot|showcase|intro)\b/i.test(
-                trimmed
-              );
-
-            if (wantsAutonomousFilm) {
-              const selection = selectMotionBlueprintForPrompt(trimmed);
-              const activeKit = getActiveBrandKit(curState);
-              const canvasScreenshots: string[] = [];
-              for (const b of curState.artboards || []) {
-                for (const l of b.layers || []) {
-                  if (l.type === 'image' && (l as any).src && !canvasScreenshots.includes((l as any).src)) {
-                    canvasScreenshots.push((l as any).src);
-                  }
-                }
-              }
-              if (activeKit?.productCutouts?.[0]?.src && !canvasScreenshots.includes(activeKit.productCutouts[0].src)) {
-                canvasScreenshots.push(activeKit.productCutouts[0].src);
-              }
-
-              const resolvedBrand = selection.brandName || activeKit?.name || 'Kreathief';
-              const rebuilt = rebuildArtboardsFromMotionBlueprint(selection.blueprint, {
-                brandName: resolvedBrand,
-                tagline:
-                  trimmed.length <= 90 && !/^(create|build|make|generate)\b/i.test(trimmed)
-                    ? trimmed
-                    : `${resolvedBrand} - Design, animate, and launch from one editable studio.`,
-                productUrl: activeKit?.domain || 'kreathief.com',
-                ctaText: 'START FREE',
-                heroImageUrl: canvasScreenshots[0],
-                screenshotUrls: canvasScreenshots,
-                autoAttachSfx: true,
-                sfxKitId: selection.sfxKitId,
-                brandKit: activeKit,
-                useBrandKitColors: Boolean(activeKit),
-                useBrandKitFonts: Boolean(activeKit),
-                includeLogo: Boolean(activeKit),
-                aspectOverride: selection.aspectOverride,
-              });
-
-              curState.saveToHistory?.();
-              curState.setArtboards?.(rebuilt.artboards);
-              curState.setActiveArtboardId?.(rebuilt.artboards[0].id);
-              curState.setActiveTab?.(NavTab.MOTION);
-              curState.setShowMotionTimeline?.(true);
-              curState.setMotionDuration?.(rebuilt.artboards[0].motionSettings?.duration || 2.4);
-              curState.setMotionCurrentTime?.(0.6);
-
-              if (typeof requestAnimationFrame === 'function' && typeof document !== 'undefined') {
-                requestAnimationFrame(() => {
-                  requestAnimationFrame(() => {
-                    const stageParent = document.querySelector('[data-testid="canvas-stage"]')?.parentElement;
-                    if (!stageParent) {
-                      return;
-                    }
-                    const vw = stageParent.clientWidth || window.innerWidth;
-                    const vh = stageParent.clientHeight || window.innerHeight;
-                    const first = rebuilt.artboards[0];
-                    const { padX, padY } = computeDefaultChromePadding(vw, vh, true);
-                    const { zoom: fitZoom, pan } = computeFitRectViewport(
-                      { x: first.x, y: first.y, width: first.width, height: first.height },
-                      vw,
-                      vh,
-                      padX,
-                      padY,
-                      0.1,
-                      1
-                    );
-                    const liveState = get();
-                    liveState.setZoom?.(fitZoom);
-                    liveState.setPanOffset?.(pan);
-                  });
-                });
-              }
-
-              const shotSummary =
-                canvasScreenshots.length > 0
-                  ? ` Grounded ${canvasScreenshots.length} real visual${canvasScreenshots.length === 1 ? '' : 's'} from your canvas.`
-                  : '';
-
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content: `Built a ${rebuilt.sceneCount}-scene (${rebuilt.totalDurationSec}s, ${rebuilt.blueprint.aspectRatio}) editable launch film using "${rebuilt.blueprint.name}" with ${selection.sfxKitId} procedural SFX (0 credits, WCAG ${rebuilt.minContrastRatio}:1).${shotSummary} Every layer, text block, and browser frame stays 100% editable on the timeline—click Export MP4 or Lottie JSON in the Motion Studio when ready.`,
-                timestamp: Date.now(),
-                didMutate: true,
-              });
-            } else {
-              curState.setActiveTab?.(NavTab.MOTION);
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content:
-                  'Opened the Motion Studio so you can choreograph layer entrances or export a short video reel.',
-                timestamp: Date.now(),
-                didMutate: false,
-              });
-            }
-            break;
-          } else if (intentResult.decision === 'omnichannel_campaign') {
-            const fitArtboard = (firstBoard: any) => {
-              if (!firstBoard || typeof requestAnimationFrame !== 'function' || typeof document === 'undefined') {
-                return;
-              }
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                  const stageParent = document.querySelector('[data-testid="canvas-stage"]')?.parentElement;
-                  if (!stageParent) {
-                    return;
-                  }
-                  const vw = stageParent.clientWidth || window.innerWidth;
-                  const vh = stageParent.clientHeight || window.innerHeight;
-                  const { padX, padY } = computeDefaultChromePadding(vw, vh, true);
-                  const { zoom: fitZoom, pan } = computeFitRectViewport(
-                    { x: firstBoard.x, y: firstBoard.y, width: firstBoard.width, height: firstBoard.height },
-                    vw,
-                    vh,
-                    padX,
-                    padY,
-                    0.1,
-                    1
-                  );
-                  const liveState = get();
-                  liveState.setZoom?.(fitZoom);
-                  liveState.setPanOffset?.(pan);
-                });
-              });
-            };
-
-            const wantsAdBatch =
-              /\b(ad\s*batch|12\s*(?:static\s*)?ads?|static\s*ad\s*batch|meta\s*ads?\s*batch)\b/i.test(trimmed);
-            const wantsLaunchDrop = /\b(launch\s*drop|6-piece|six-piece|launch\s*kit|product\s*launch\s*pack)\b/i.test(
-              trimmed
-            );
-
-            if (wantsAdBatch) {
-              curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
-              const activeKit = getActiveBrandKit(curState);
-              const forMatch = trimmed.match(/\bfor\s+([A-Z][A-Za-z0-9&-]+(?:\s+[A-Z][A-Za-z0-9&-]+){0,2})/);
-              const brandName = forMatch ? forMatch[1].trim() : activeKit?.name || 'Street Heart';
-              const isStreetwear = /\b(streetwear|hoodie|crewneck|450gsm|merch|apparel|fashion)\b/i.test(trimmed);
-              const isSkincare = /\b(skincare|serum|beauty|glow|cosmetic)\b/i.test(trimmed);
-              const styleId = isStreetwear ? 'streetwear-drop' : isSkincare ? 'luxury-sand' : 'obsidian-dtc';
-              const productImg =
-                activeKit?.productCutouts?.[0]?.src ||
-                (isStreetwear
-                  ? AD_BATCH_PRODUCT_PRESETS[0].src
-                  : isSkincare
-                    ? AD_BATCH_PRODUCT_PRESETS[6].src
-                    : AD_BATCH_PRODUCT_PRESETS[4].src);
-
-              const batch = generateStaticAdBatch({
-                brandName,
-                productName: isStreetwear ? '450GSM Acid-Wash Boxy Hoodie' : `${brandName} Studio Offer`,
-                headline:
-                  trimmed.length <= 100 && !/^(create|build|make|generate)\b/i.test(trimmed)
-                    ? trimmed
-                    : `${brandName} engineered to outperform generic alternatives.`,
-                offerPrice: isStreetwear ? '$88' : '$15/mo',
-                compareAtPrice: isStreetwear ? '$130' : '$49/mo',
-                ctaText: isStreetwear ? 'Shop Drop' : 'Start Free',
-                productUrl: activeKit?.domain || 'kreathief.com',
-                productImageUrl: productImg,
-                styleId,
-                brandKit: activeKit,
-                lockBrandKit: Boolean(activeKit),
-              });
-
-              const stagedBoards = batch.ads.map((v, idx) => ({
-                ...v.artboard,
-                x: (idx % 4) * 1240,
-                y: Math.floor(idx / 4) * 2040,
-              }));
-
-              curState.saveToHistory?.();
-              curState.setArtboards?.(stagedBoards);
-              curState.setActiveArtboardId?.(stagedBoards[0].id);
-              fitArtboard(stagedBoards[0]);
-
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content: `Generated a 12-Angle Static Ad Batch for "${brandName}" (${styleId}, 4:5 Feed + 1:1 Square + 9:16 Story, 0 credits, WCAG ${batch.minContrastRatio}:1). All 12 editable Meta/TikTok ad artboards are staged on your canvas—select any headline, price badge, or cutout to customize or export.`,
-                timestamp: Date.now(),
-                didMutate: true,
-              });
-              break;
-            }
-
-            if (wantsLaunchDrop) {
-              curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
-              const activeKit = getActiveBrandKit(curState);
-              const forMatch = trimmed.match(/\bfor\s+([A-Z][A-Za-z0-9&-]+(?:\s+[A-Z][A-Za-z0-9&-]+){0,2})/);
-              const brandName = forMatch ? forMatch[1].trim() : activeKit?.name || 'Kreathief';
-              const kit = generateLaunchDropKit({
-                rawInput: trimmed,
-                brandName,
-                productUrl: activeKit?.domain || 'kreathief.com',
-                brandKit: activeKit,
-                lockBrandKit: Boolean(activeKit),
-              });
-
-              const stagedBoards = kit.pieces.map((p, idx) => ({
-                ...p.artboards[0],
-                name: `${String(idx + 1).padStart(2, '0')} - ${p.title}`,
-                x: (idx % 3) * 2060,
-                y: Math.floor(idx / 3) * 2060,
-              }));
-
-              curState.saveToHistory?.();
-              curState.setArtboards?.(stagedBoards);
-              curState.setActiveArtboardId?.(stagedBoards[0].id);
-              fitArtboard(stagedBoards[0]);
-
-              curState.addMessage({
-                id: uuidv4(),
-                role: 'assistant',
-                content: `Generated a coordinated 6-Piece Launch Drop for "${brandName}" (16:9 Launch Film, 9:16 Reel, 4:5 Feed Post, X Header, Product Hunt Card, and 450GSM Mockup — 0 credits). All 6 editable pieces are staged on your workspace.`,
-                timestamp: Date.now(),
-                didMutate: true,
-              });
-              break;
-            }
-
-            if (activeLayerCount > 0) {
-              curState.multiplyActiveArtboardCampaign();
-              break;
-            }
-          }
-
-          if (activeLayerCount > 0) {
-            await curState.sendMessage(trimmed, options?.overridePin);
-          } else {
-            await curState.runAgenticWorkflow(finalPrompt);
-          }
+          await handleSpecializedPanelRoute({
+            trimmed,
+            finalPrompt,
+            now,
+            decision: intentResult.decision,
+            activeLayerCount,
+            overridePin: options?.overridePin,
+            get,
+          });
           break;
         }
         case 'orchestrator_generate':
         default: {
-          const isMultiformatAdaptation =
-            activeLayerCount > 0 &&
-            /\b(matching|adapt|repurpose|resize)\b.*\b(story|square|1080x1920|1080x1080|instagram|social|format|post|reel)\b/i.test(
-              trimmed
-            );
-          if (isMultiformatAdaptation) {
-            await get().sendMessage(trimmed, options?.overridePin);
-            break;
-          }
-
-          const isCreationRequest = /\b(create|design|generate|build|make)\s+(a|an|me\s+a|some|new)\b/i.test(trimmed);
-          const isExplicitLayerRefine =
-            selectedLayerIds.length > 0 &&
-            !isCreationRequest &&
-            /\b(this|selected|layer|it|change|edit|make\s+it|replace|remove|recolor|resize|rewrite)\b/i.test(trimmed);
-
-          if (isExplicitLayerRefine) {
-            get().addMessage({
-              id: uuidv4(),
-              role: 'user',
-              content: trimmed,
-              timestamp: Date.now(),
-            });
-            await get().runAgenticRefine(finalPrompt, selectedLayerIds);
-          } else {
-            const beforeGenArtboards = structuredClone(get().artboards || []);
-            const beforeGenBoard = (get().artboards || []).find((a: any) => a.id === get().activeArtboardId);
-            const beforeGenLayers = beforeGenBoard ? structuredClone(beforeGenBoard.layers) : [];
-            const beforeGenBg = beforeGenBoard?.backgroundColor || get().canvasBackgroundColor || '#0E1015';
-
-            get().addMessage({
-              id: uuidv4(),
-              role: 'user',
-              content: effectivePrompt,
-              timestamp: Date.now(),
-            });
-            await get().runAgenticWorkflow(finalPrompt);
-            if (get().agentStatus === 'done') {
-              const variants = get().agentVariants || [];
-              const count = variants.length;
-              if (count > 0) {
-                const primaryVariant = variants[0];
-                const rationaleNote = primaryVariant?.creativeRationale
-                  ? `\n\n${primaryVariant.creativeRationale}`
-                  : '';
-                const brandNote = primaryVariant?.brandKitExplanation ? ` ${primaryVariant.brandKitExplanation}` : '';
-                const afterBoard = (get().artboards || []).find((a: any) => a.id === get().activeArtboardId);
-                if (afterBoard && (afterBoard.layers || []).length > 0) {
-                  registerAiArtboardBaseline(afterBoard.id, afterBoard.layers, {
-                    brandKey: get().activeBrandKitId || undefined,
-                  });
-                }
-                const turnCheckpoint = afterBoard
-                  ? createAtomicTurnCheckpoint({
-                      artboardId: afterBoard.id,
-                      beforeArtboards: beforeGenArtboards,
-                      selectedLayerIds: get().selectedLayerIds || [],
-                      beforeLayers: beforeGenLayers,
-                      beforeBackground: beforeGenBg,
-                      afterLayers: afterBoard.layers || [],
-                      afterBackground: afterBoard.backgroundColor || '#0E1015',
-                    })
-                  : undefined;
-
-                const nextStepChips = buildProactiveNextStepChips(afterBoard || null, (get().artboards || []).length);
-                const copyChips = (primaryVariant?.copyAbSuggestions || []).slice(0, 2).map((alt) => ({
-                  label: alt.label,
-                  prompt: alt.prompt,
-                }));
-                const combinedChips = [...nextStepChips, ...copyChips].slice(0, 5);
-
-                get().addMessage({
-                  id: uuidv4(),
-                  role: 'assistant',
-                  content:
-                    (count > 1
-                      ? `Staged ${count} distinct editable directions side by side on the canvas. Use the comparison bar above the canvas to focus, refine, or keep your favorite direction.`
-                      : `Placed the generated design directly onto the canvas. Every layer is live and editable.`) +
-                    brandNote +
-                    rationaleNote,
-                  timestamp: Date.now(),
-                  didMutate: true,
-                  ...(turnCheckpoint ? { turnCheckpoint } : {}),
-                  ...(combinedChips.length > 0 ? { quickReplies: combinedChips } : {}),
-                });
-              }
-            }
-          }
+          await handleOrchestratorGenerateRoute({
+            trimmed,
+            effectivePrompt,
+            finalPrompt,
+            activeLayerCount,
+            selectedLayerIds,
+            overridePin: options?.overridePin,
+            get,
+          });
           break;
         }
       }

@@ -284,9 +284,18 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
         letterSpacing: 4,
         surfaceEffect: { enabled: true, preset: 'liquid-chrome', intensity: 1.15 },
       }),
-      imgLayer('fl1_shoe', '3D Streetwear Sneaker', fluent3dUrl('f3d-sneaker'), 280, 520, 520, 520, {
-        rotation: -14,
-      }),
+      imgLayer(
+        'fl1_shoe',
+        '3D Streetwear Sneaker',
+        '/images/studio-2026/nb3-27-bb-hightop-court-sneaker.webp',
+        260,
+        500,
+        560,
+        560,
+        {
+          rotation: -12,
+        }
+      ),
       imgLayer('fl1_badge', 'Acid Limited Badge', badgeUrl('LIMITED', 'starburst', 'acid'), 740, 540, 250, 250, {
         rotation: 12,
       }),
@@ -346,7 +355,15 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
               surfaceEffect: { enabled: true, preset: 'gold-chrome', intensity: 1.15 },
             }),
             txtLayer('fl5_s1_t2', 'White Headline', 'SALE', 70, 326, 720, 148, '#ffffff'),
-            imgLayer('fl5_s1_bags', '3D Shopping Bags', fluent3dUrl('f3d-shopping-bags'), 320, 470, 440, 440),
+            imgLayer(
+              'fl5_s1_bags',
+              '3D Luxury Product Drop',
+              '/images/studio-2026/nb3-27-beauty-crystal-perfume-flacon.webp',
+              310,
+              460,
+              460,
+              460
+            ),
             imgLayer(
               'fl5_s1_swipe',
               'Swipe Up Pill',
@@ -384,7 +401,15 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
               textAlign: 'center',
               lineHeight: 1.1,
             }),
-            imgLayer('fl5_s2_trophy', '3D Gold Trophy', fluent3dUrl('f3d-trophy'), 160, 540, 340, 340),
+            imgLayer(
+              'fl5_s2_trophy',
+              '3D Championship Trophy',
+              '/images/studio-2026/nb3-27-bb-championship-trophy.webp',
+              150,
+              520,
+              360,
+              360
+            ),
             imgLayer(
               'fl5_s2_card',
               'Growth Metric Card',
@@ -405,7 +430,15 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
           height: 1080,
           backgroundColor: '#c4f135',
           layers: [
-            imgLayer('fl5_s3_rocket', '3D Rocket', fluent3dUrl('f3d-rocket'), 330, 90, 420, 420),
+            imgLayer(
+              'fl5_s3_rocket',
+              '3D Chrome Lightning Emblem',
+              '/images/studio-2026/nb3-27-chrome-sculpted-chrome-lightning-bolt.webp',
+              330,
+              90,
+              420,
+              420
+            ),
             txtLayer('fl5_s3_t1', 'CTA Headline', 'SHOP NOW', 70, 530, 940, 154, '#09090b', {
               textAlign: 'center',
               letterSpacing: -3,
@@ -462,10 +495,27 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
         180,
         180
       ),
-      imgLayer('fl6_bolt', '3D Lightning Bolt', fluent3dUrl('f3d-high-voltage'), 840, 70, 360, 360, {
-        rotation: 12,
-      }),
-      imgLayer('fl6_fire', '3D Flame', fluent3dUrl('f3d-fire'), 930, 360, 260, 260),
+      imgLayer(
+        'fl6_bolt',
+        '3D Chrome Lightning Bolt',
+        '/images/studio-2026/nb3-27-chrome-sculpted-chrome-lightning-bolt.webp',
+        840,
+        70,
+        360,
+        360,
+        {
+          rotation: 12,
+        }
+      ),
+      imgLayer(
+        'fl6_fire',
+        '3D Mercury Flame Crest',
+        '/images/studio-2026/nb3-27-chrome-neotribal-mercury-flame-crest.webp',
+        920,
+        350,
+        280,
+        280
+      ),
       imgLayer(
         'fl6_cursor',
         'Acid Pointer Cursor',
@@ -583,7 +633,15 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
       ),
       // Hero product block on right
       rectLayer('fl12_card', 'Dark Showcase Card', 920, 320, 440, 660, '#09090b', { cornerRadius: 28 }),
-      imgLayer('fl12_bottle', '3D Skincare Bottle', fluent3dUrl('f3d-lotion-bottle'), 970, 430, 340, 340),
+      imgLayer(
+        'fl12_bottle',
+        '3D Skincare Serum Dropper',
+        '/images/studio-2026/nb3-27-beauty-serum-dropper.webp',
+        955,
+        410,
+        370,
+        370
+      ),
       imgLayer(
         'fl12_stamp',
         'Archive Stamp',

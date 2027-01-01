@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "1.0.0",
+  "targetCount": 30,
+  "categories": ["church", "food", "fashion", "events", "business"],
+  "instructions": "Add designer-approved, permissioned reference designs here. Each entry must include licenseStatus='owner-approved', a one-line whyItWorks rationale, layoutFamily, typeVoice, imageTreatment, density, and a compact blueprint JSON. Owner-approved entries take priority over synthetic reference templates during rotated example selection.",
+  "examples": []
+}

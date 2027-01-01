@@ -68,37 +68,20 @@ const createApiProxyMiddleware =
                 return { role, content: content.slice(0, 65000) };
               })
               .filter((m: any) => m.content.length > 0);
-            const targetModel = String(parsed.model || 'anthropic/claude-opus-5.6');
-            // Skip multimodal vision-critic calls in text-only o11 benchmark proxy so they don't 500-retry for 20s
-            if (/gemini-2\.5|gemini-3\.5/i.test(targetModel)) {
-              res.setHeader('Content-Type', 'application/json');
-              res.statusCode = 200;
-              res.end(
-                JSON.stringify({
-                  id: `bench-critic-skip-${Date.now()}`,
-                  model: targetModel,
-                  choices: [
-                    {
-                      index: 0,
-                      message: {
-                        role: 'assistant',
-                        content: JSON.stringify({
-                          score: 86,
-                          defects: [],
-                          fixes: [],
-                          rubric: { composition: 86, typography: 86, contrast: 88, hierarchy: 86, polish: 85 },
-                        }),
-                      },
-                      finish_reason: 'stop',
-                    },
-                  ],
-                })
-              );
-              return;
+            let targetModel =
+              process.env.VITE_O11_FORCE_MODEL || String(parsed.model || 'google/gemini-3.5-flash-lite');
+            // Map deprecated Gemini 2.5 slugs to live OpenRouter Gemini 3.5 Flash Lite (never fabricate scores)
+            if (/^google\/gemini-2\.5-flash-lite/i.test(targetModel)) {
+              targetModel = 'google/gemini-3.5-flash-lite';
+            } else if (/^google\/gemini-2\.5-flash/i.test(targetModel)) {
+              targetModel = 'google/gemini-3.5-flash';
+            } else if (/^google\/gemini-2\.5-pro/i.test(targetModel)) {
+              targetModel = 'google/gemini-4-carbon';
             }
-            const requestedMaxTokens = Number(parsed.max_tokens) || 4096;
-            const modelCap = /gpt-6\./i.test(targetModel) ? 1850 : 3800;
-            const cappedMaxTokens = Math.min(Math.max(64, requestedMaxTokens), modelCap);
+            const requestedMaxTokens = Number(parsed.max_tokens) || 3072;
+            const minTokens = /^google\/gemini-3\./i.test(targetModel) ? 1024 : 128;
+            const modelCap = /gpt-6\./i.test(targetModel) ? 1850 : 3072;
+            const cappedMaxTokens = Math.min(Math.max(minTokens, requestedMaxTokens), modelCap);
             const o11Payload: Record<string, unknown> = {
               model: targetModel,
               messages,
@@ -118,6 +101,7 @@ const createApiProxyMiddleware =
               os.tmpdir(),
               `kt-o11-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.json`
             );
+            const outPath = tmpPath.replace(/\.json$/, '.out.json');
             fs.writeFileSync(tmpPath, JSON.stringify(o11Payload), 'utf8');
             const args = [
               '--profile',
@@ -128,12 +112,14 @@ const createApiProxyMiddleware =
               'openrouter#chat/completions',
               '--input',
               `@${tmpPath}`,
+              '--output',
+              outPath,
             ];
             const stdout: string = await new Promise((resolve, reject) => {
               execFile(
                 process.env.VITE_O11_BIN as string,
                 args,
-                { maxBuffer: 10 * 1024 * 1024, timeout: 90_000 },
+                { maxBuffer: 25 * 1024 * 1024, timeout: 120_000 },
                 (err, out, errOut) => {
                   try {
                     fs.unlinkSync(tmpPath);
@@ -141,6 +127,11 @@ const createApiProxyMiddleware =
                     // ignore cleanup error
                   }
                   if (err) {
+                    try {
+                      fs.unlinkSync(outPath);
+                    } catch {
+                      // ignore
+                    }
                     reject(new Error(errOut || out || err.message));
                   } else {
                     resolve(out);
@@ -150,7 +141,22 @@ const createApiProxyMiddleware =
             });
             const envelope = JSON.parse(stdout);
             const latencyMs = Date.now() - startedAt;
-            const completion = envelope?.result || envelope;
+            let completion = envelope?.result || envelope;
+            if (fs.existsSync(outPath)) {
+              try {
+                const rawOut = fs.readFileSync(outPath, 'utf8');
+                const parsedOut = JSON.parse(rawOut);
+                completion = parsedOut?.result || parsedOut;
+              } catch {
+                // fall back to inline envelope
+              } finally {
+                try {
+                  fs.unlinkSync(outPath);
+                } catch {
+                  // ignore
+                }
+              }
+            }
             const traceFile = process.env.VITE_BENCHMARK_TRACE_FILE;
             if (traceFile) {
               try {
@@ -200,10 +206,27 @@ const createApiProxyMiddleware =
             return;
           }
 
-          // Local dev fallback: route OpenAI-compatible chat completions directly to Gemini when OPENROUTER_API_KEY is a Vercel [SENSITIVE] placeholder
+          // Local dev fallback: route OpenAI-compatible chat completions directly to Gemini when OPENROUTER_API_KEY is a Vercel [SENSITIVE] placeholder.
+          // Strip Kreathief/OpenRouter-only fields (task, provider, cache_control) so Gemini's OpenAI-compat endpoint does not reject with HTTP 400.
           const parsed = JSON.parse(body || '{}');
+          const { task: _task, provider: _provider, ...restParsed } = parsed;
+          const sanitizedMessages = Array.isArray(restParsed.messages)
+            ? restParsed.messages.map((m: any) => ({
+                role: m?.role || 'user',
+                content: Array.isArray(m?.content)
+                  ? m.content.map((part: any) => {
+                      if (part && typeof part === 'object') {
+                        const { cache_control: _cc, ...cleanPart } = part;
+                        return cleanPart;
+                      }
+                      return part;
+                    })
+                  : m?.content,
+              }))
+            : [];
           const geminiBody = {
-            ...parsed,
+            ...restParsed,
+            messages: sanitizedMessages,
             model: 'gemini-2.5-flash',
           };
           const response = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
@@ -230,8 +253,10 @@ const createApiProxyMiddleware =
           res.statusCode = response.status;
           res.end(data);
         } catch (e: any) {
-          res.statusCode = 500;
-          res.end(JSON.stringify({ error: e.message }));
+          const msg = String(e?.message || e);
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = /INSUFFICIENT_BALANCE|status":402/i.test(msg) ? 402 : 500;
+          res.end(JSON.stringify({ error: msg }));
         }
       });
       return;
@@ -300,8 +325,10 @@ const createApiProxyMiddleware =
           res.statusCode = response.status;
           res.end(data);
         } catch (e: any) {
-          res.statusCode = 500;
-          res.end(JSON.stringify({ error: e.message }));
+          const msg = String(e?.message || e);
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = /INSUFFICIENT_BALANCE|status":402/i.test(msg) ? 402 : 500;
+          res.end(JSON.stringify({ error: msg }));
         }
       });
       return;

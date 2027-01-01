@@ -113,10 +113,11 @@ describe('SnappingOracle', () => {
     );
   });
 
-  it('should not snap to locked, hidden, or grouped layers', () => {
-    // We want to test that snapping does NOT occur to layers 3, 4, 5.
+  it('snaps to locked visible frames while ignoring hidden or grouped layers', () => {
+    // Locked visible layers (l3 at x=800) act as intentional backdrop/frame snap guides;
+    // hidden (l4 at x=900) and grouped (l5 at x=700) layers must NOT snap.
 
-    // For l3 (locked): 800 left edge.
+    // For l3 (locked visible): 800 left edge -> should snap
     const movingLayer1 = {
       id: 'm1',
       x: 798,
@@ -126,22 +127,22 @@ describe('SnappingOracle', () => {
       locked: false,
       visible: true,
     } as unknown as Layer;
-    // For l4 (hidden): 900 left edge.
+    // For l4 (hidden): 900 left edge -> must NOT snap (width 40 keeps right edge at 938, away from 1000 artboard edge)
     const movingLayer2 = {
       id: 'm2',
       x: 898,
       y: 100,
-      width: 100,
+      width: 40,
       height: 100,
       locked: false,
       visible: true,
     } as unknown as Layer;
-    // For l5 (grouped): 700 left edge.
+    // For l5 (grouped): 700 left edge -> must NOT snap (width 40 keeps right edge at 738, away from locked l3 at 800)
     const movingLayer3 = {
       id: 'm3',
       x: 698,
       y: 100,
-      width: 100,
+      width: 40,
       height: 100,
       locked: false,
       visible: true,
@@ -151,9 +152,10 @@ describe('SnappingOracle', () => {
     const result2 = SnappingOracle.calculateSnaps([movingLayer2], allLayers, mockArtboard, 5);
     const result3 = SnappingOracle.calculateSnaps([movingLayer3], allLayers, mockArtboard, 5);
 
-    // Should not snap to locked l3
-    expect(result1.x).toBeNull();
-    // Should not snap to grouped l5
+    // Locked visible frame snaps cleanly
+    expect(result1.x).toBe(800);
+    // Should not snap to hidden l4 or grouped l5
+    expect(result2.x).toBeNull();
     expect(result3.x).toBeNull();
   });
 

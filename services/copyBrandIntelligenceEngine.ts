@@ -227,7 +227,7 @@ const PRICE_REGEX = /(?:[₦$£€]|NGN|USD|EUR|GBP)\s?\d[\d,]*(?:\.\d{1,2})?(?:
 const DISCOUNT_REGEX =
   /(?<![.\d])\b\d{1,2}(?:\.\d+)?%\s*(?:off|discount|sale)\b|(?<![.\d])\b(?:10|15|20|25|30|35|40|45|50|60|70|75|80)%(?!\s*(?:fee|fx|apr|rate|interest|margin|return|negative|space|cotton|gsm))\b/gi;
 const DATE_REGEX =
-  /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?)\b/gi;
+  /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:\s*[-–—]\s*\d{1,2}(?:st|nd|rd|th)?)?(?:,?\s*\d{4})?|\d{1,2}(?:st|nd|rd|th)?(?:\s*[-–—]\s*\d{1,2}(?:st|nd|rd|th)?)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:,?\s*\d{4})?|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?)\b/gi;
 const TIME_REGEX = /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)(?:\s*[-–to]+\s*\d{1,2}(?::\d{2})?\s*(?:am|pm))?\b/gi;
 const QUOTE_REGEX = /["“]([^"”]{2,64})["”]/g;
 const VENUE_REGEX = /\b(?:at|@|venue:|in)\s+([A-Z][A-Za-z0-9&'.-]*(?:\s+[A-Z][A-Za-z0-9&'.-]*){0,3})\b/g;
@@ -484,18 +484,23 @@ export function distillPromptToAgencyCopy(prompt: string, explicitTone?: ToneOfV
     /^(?:shop|buy|open|get|order|start|sign|book|learn|join|reserve|claim|discover|explore|visit)\b/i.test(q.trim());
   const quoteFact = facts.find((f) => f.kind === 'quote' && !isMetricOrCtaQuote(f.value))?.value;
 
-  const cityMatch = cleanPrompt.match(/\b(Lagos|Abuja|London|Paris|Milan|Tokyo|Kyoto|Dubai|New York|Accra|Nairobi)\b/i);
-  const city = cityMatch ? cityMatch[1].toUpperCase() : venueFact ? venueFact.toUpperCase() : '';
+  const cityMatch = cleanPrompt.match(
+    /\b(Lagos|Abuja|London|Paris|Milan|Tokyo|Kyoto|Dubai|New York|Accra|Nairobi)(?:,\s*(Nigeria|Ghana|Kenya|South Africa|UK|United Kingdom|USA|United States|UAE|France|Italy|Japan|Canada))?\b/i
+  );
+  const cityRaw = cityMatch ? (cityMatch[2] ? `${cityMatch[1]}, ${cityMatch[2]}` : cityMatch[1]) : venueFact || '';
+  const city = cityRaw ? cityRaw.toUpperCase() : '';
 
   // Build agency-grade eyebrow (2-4 words)
   let eyebrow = 'STUDIO EDITION';
-  if (city && /\b(weekend|drop|sale|launch|festival|night|pop-?up)\b/i.test(lower)) {
+  if (city && /\b(summit|conference|symposium|expo|forum|exhibition|congress)\b/i.test(lower)) {
+    eyebrow = dateFact ? `${city} · ${dateFact.toUpperCase()}` : city;
+  } else if (city && /\b(weekend|drop|sale|launch|festival|night|pop-?up)\b/i.test(lower)) {
     const eventWord = (
       lower.match(/\b(weekend|drop|sale|launch|festival|night|pop-?up)\b/i)?.[1] || 'DROP'
     ).toUpperCase();
     eyebrow = `${city} ${eventWord} DROP`.replace(/DROP DROP/, 'DROP');
   } else if (city) {
-    eyebrow = `${city} EXCLUSIVE`;
+    eyebrow = dateFact ? `${city} · ${dateFact.toUpperCase()}` : `${city} EDITION`;
   } else if (dateFact) {
     eyebrow = dateFact.toUpperCase();
   } else if (tone.category === 'luxury') {
@@ -566,8 +571,14 @@ export function distillPromptToAgencyCopy(prompt: string, explicitTone?: ToneOfV
     }
   }
 
-  // Build subhead preserving explicit user facts
-  const factParts = [discountFact, priceFact, dateFact, venueFact].filter(Boolean);
+  // Build subhead preserving explicit user facts (prefer full "City, Country" over bare city venueFact)
+  const resolvedLocation =
+    cityRaw && cityRaw.includes(',')
+      ? venueFact && !cityRaw.toLowerCase().startsWith(venueFact.toLowerCase())
+        ? `${venueFact} · ${cityRaw}`
+        : cityRaw
+      : venueFact || cityRaw || undefined;
+  const factParts = [discountFact, priceFact, dateFact, resolvedLocation].filter(Boolean);
   const subhead =
     factParts.length > 0
       ? factParts.join(' · ')

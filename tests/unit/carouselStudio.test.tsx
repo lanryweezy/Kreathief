@@ -216,11 +216,11 @@ describe('CarouselStudioModal Interactive Flow', () => {
     fireEvent.click(screen.getByTestId('carousel-goto-qa-btn'));
     expect(screen.getByTestId('carousel-qa-score')).toBeDefined();
 
-    // Apply all slides to editable Kreathief canvas
+    // Apply all slides to editable Kreathief canvas (default 5 slides per QA-BUG-007)
     fireEvent.click(screen.getByTestId('carousel-apply-canvas-final-btn'));
     expect(closed).toBe(true);
     const boards = useStore.getState().artboards;
-    expect(boards).toHaveLength(6);
+    expect(boards).toHaveLength(5);
     expect(boards[0].layers.some((l) => l.name === 'Cover Headline')).toBe(true);
     expect(boards[0].layers.some((l) => l.name === 'Swipe Indicator')).toBe(true);
   });

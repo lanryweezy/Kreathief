@@ -104,6 +104,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       localStorage.setItem('kreathief_export_format', f);
     } catch {}
   };
+
+  // Sync preferred export format on mount and whenever open-export-modal fires (e.g. MotionPanel -> Export Animated MP4 Video)
+  useEffect(() => {
+    const syncFormatFromStorage = () => {
+      try {
+        const saved = localStorage.getItem('kreathief_export_format');
+        if (
+          saved &&
+          ['png', 'jpeg', 'webp', 'svg', 'pdf', 'psd', 'mp4', 'webm', 'lottie', 'html-embed'].includes(saved)
+        ) {
+          setFormatState(saved as ExportFormatType);
+        }
+      } catch {}
+    };
+    syncFormatFromStorage();
+    window.addEventListener('open-export-modal', syncFormatFromStorage);
+    return () => window.removeEventListener('open-export-modal', syncFormatFromStorage);
+  }, []);
   const [quality, setQuality] = useState(0.95);
   const [videoDuration, setVideoDuration] = useState(() => {
     const ab = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
@@ -130,6 +148,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [isExporting, setIsExporting] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
   const [exportStage, setExportStage] = useState<string>('');
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleClose = useCallback(
+    (delayMs: number = 300) => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
+        onClose();
+      }, delayMs);
+    },
+    [onClose]
+  );
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
   const [exportScale, setExportScale] = useState<number>(1);
   const [dpi, setDpi] = useState<number>(150);
   const [exportProgress, setExportProgress] = useState(0);
@@ -650,7 +689,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           format === 'lottie' ? 'Exported Lottie JSON animation!' : 'Exported interactive HTML embed!',
           'success'
         );
-        setTimeout(() => onClose(), 300);
+        scheduleClose(300);
         return;
       } else if (format === 'mp4' || format === 'webm') {
         const activeArtboard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
@@ -664,10 +703,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
             validation.issues.find((i) => i.severity === 'error')?.message || 'Render parity check failed.';
           throw new Error(firstErr);
         }
+        // Cap video long edge to 1920px so H.264 Level 4.0 WebCodecs & MediaRecorder never choke on 2160p/3240p canvases
+        const maxVideoDim = Math.max(activeArtboard.width || 1080, activeArtboard.height || 1080);
+        const safeVideoScale = Math.min(aiVideoUpscale ? 1 : exportScale, 1920 / Math.max(1, maxVideoDim), 1.5);
         const exportOpts = {
           durationSeconds: videoDuration,
           fps: videoFps,
-          scale: aiVideoUpscale ? Math.min(1, exportScale) : exportScale,
+          scale: Math.max(0.25, safeVideoScale),
           format,
           includeAudio: true,
           useFastBitmapCache: true,
@@ -683,6 +725,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           exportSequenceMode && artboards.length >= 2
             ? await exportSlideshowToVideo(artboards, videoDuration, 0.7, exportOpts)
             : await exportArtboardToVideo(activeArtboard, exportOpts);
+        const resolvedVideoExt = videoBlob.type.includes('mp4')
+          ? 'mp4'
+          : videoBlob.type.includes('webm')
+            ? 'webm'
+            : format;
 
         if (aiVideoUpscale) {
           try {
@@ -710,7 +757,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
               `Video exported & AI-upscaled to ${videoUpscaleTarget.toUpperCase()} (${formatCreditCost(upscaled.creditsUsed)})!`,
               'success'
             );
-            setTimeout(() => onClose(), 300);
+            scheduleClose(300);
             return;
           } catch (upErr: unknown) {
             if (upErr instanceof FalVideoUpscaleError && upErr.code === 'INSUFFICIENT_CREDITS') {
@@ -720,20 +767,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
             const upMsg = upErr instanceof Error ? upErr.message : 'AI video upscaling failed.';
             downloadBlob(videoBlob, `${safeCustomFilename}.${format}`);
             addToast(`${upMsg} Downloaded standard ${format.toUpperCase()} export instead.`, 'warning');
-            setTimeout(() => onClose(), 300);
+            scheduleClose(300);
             return;
           }
         }
 
-        downloadBlob(videoBlob, `${safeCustomFilename}.${format}`);
-        addToast(`Video animation exported as ${format.toUpperCase()}!`, 'success');
-        setTimeout(() => onClose(), 300);
+        downloadBlob(videoBlob, `${safeCustomFilename}.${resolvedVideoExt}`);
+        addToast(`Video animation exported as ${resolvedVideoExt.toUpperCase()}!`, 'success');
+        scheduleClose(300);
         return;
       }
 
       let printResult: PrintPDFExportResult | null = null;
 
-      // Handle print mode PDF export separately
+      // Handle print mode PDF export separately; also pass accurate physical DPI for standard PDF exports
+      // so scaled high-res raster buffers do not write giant 60+ inch pages (QA-BUG-017).
       if (format === 'pdf' && isPrintMode) {
         const printOptions = {
           colorProfile,
@@ -746,6 +794,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           },
         };
         await onExport(format, quality, size, false, safeCustomFilename + '_print', undefined, printOptions);
+      } else if (format === 'pdf') {
+        await onExport(format, quality, size, false, safeCustomFilename, undefined, {
+          colorProfile: 'sRGB',
+          bleed: 0,
+          cropMarks: false,
+          targetDPI: Math.round(Math.max(96, dpi) * exportScale),
+        });
       } else {
         await onExport(format, quality, size, transparentBg && format === 'png', safeCustomFilename);
       }
@@ -790,7 +845,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       } else {
         addToast(`Exported as ${format.toUpperCase()}!`, 'success');
       }
-      setTimeout(() => onClose(), 300);
+      scheduleClose(300);
     } catch (e: any) {
       log.error('[ExportModal] Export failed', e, { format, quality, isPrintMode });
       const details = getErrorDetails(e);
@@ -930,7 +985,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         addToast(`${failedArtboards.length} failed: ${failedArtboards.join(', ')}`, 'warning');
       }
 
-      setTimeout(() => onClose(), 1000);
+      scheduleClose(1000);
     } catch (e: any) {
       log.error('[ExportModal] Export All failed', e);
       const details = getErrorDetails(e);
@@ -971,7 +1026,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         selectedLayers
       );
       addToast(`Selection exported as ${format.toUpperCase()}!`, 'success');
-      setTimeout(() => onClose(), 300);
+      scheduleClose(300);
     } catch (e: any) {
       log.error('[ExportModal] Export Selection failed', e);
       const details = getErrorDetails(e);
@@ -1012,7 +1067,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         layer ? [layer] : undefined
       );
       addToast(`Layer "${layerName}" exported as ${format.toUpperCase()}!`, 'success');
-      setTimeout(() => onClose(), 300);
+      scheduleClose(300);
     } catch (e: any) {
       log.error('[ExportModal] Export Layer failed', e);
       const details = getErrorDetails(e);
@@ -1062,7 +1117,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
       analyticsService.trackExport(format, quality, { batchExport: true, artboardCount: selected.length });
       addToast(`Exported ${selected.length} artboard(s) as ${exportableFormat.toUpperCase()}!`, 'success');
-      setTimeout(() => onClose(), 500);
+      scheduleClose(500);
     } catch (e: any) {
       log.error('[ExportModal] Batch export failed', e);
       const details = getErrorDetails(e);

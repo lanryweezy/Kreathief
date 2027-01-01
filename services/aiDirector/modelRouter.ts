@@ -12,7 +12,9 @@
  * blocks so repeated ReAct steps reuse the cached studio instructions & Studio Rules prefix.
  */
 
+import { AI_MODEL_ROLES } from '../../config/aiModelRegistry';
 import { selectIndependentJudgeModel } from './specialistSubagents';
+import { selectTieredOpenRouterModel, type UserPlanTier } from './tieredModelRouter';
 
 export type AgentModelTask = 'intent_routing' | 'copywriting' | 'planning' | 'execution' | 'vision_critique' | 'judge';
 
@@ -23,14 +25,21 @@ export interface ModelRoutingDecision {
   reason: string;
 }
 
+/**
+ * Unified role-based model tiers backed by config/aiModelRegistry.ts.
+ */
 export const MODEL_TIERS = {
-  tiny: 'google/gemini-3.5-flash-lite',
-  fast: 'google/gemini-3.8-flash',
-  reasoning: 'anthropic/claude-sonnet-5.6',
-  visionJudgeAlt: 'google/gemini-3.8-flash',
+  tiny: AI_MODEL_ROLES.tiny,
+  fast: AI_MODEL_ROLES.fast,
+  reasoning: AI_MODEL_ROLES.reasoning,
+  visionJudgeAlt: AI_MODEL_ROLES.vision,
 } as const;
 
-export function selectModelForAgentTask(task: AgentModelTask, userSelectedModel?: string | null): ModelRoutingDecision {
+export function selectModelForAgentTask(
+  task: AgentModelTask,
+  userSelectedModel?: string | null,
+  plan?: UserPlanTier | string
+): ModelRoutingDecision {
   switch (task) {
     case 'intent_routing':
       return {
@@ -39,13 +48,15 @@ export function selectModelForAgentTask(task: AgentModelTask, userSelectedModel?
         tier: 'tiny',
         reason: 'Low-latency tiny model for intent classification and tool scoping.',
       };
-    case 'copywriting':
+    case 'copywriting': {
+      const tiered = selectTieredOpenRouterModel({ task: 'quick_copy', plan: plan || 'pro' });
       return {
         task,
-        model: MODEL_TIERS.fast,
+        model: tiered.model,
         tier: 'fast',
-        reason: 'Fast creative model for headlines, CTAs, and brand voice copy.',
+        reason: tiered.reason,
       };
+    }
     case 'planning':
       return {
         task,
@@ -64,13 +75,27 @@ export function selectModelForAgentTask(task: AgentModelTask, userSelectedModel?
       };
     }
     case 'execution':
-    default:
+    default: {
+      if (plan) {
+        const tiered = selectTieredOpenRouterModel({
+          task: 'full_canvas_layout',
+          plan,
+          preferredProModel: userSelectedModel || undefined,
+        });
+        return {
+          task: 'execution',
+          model: tiered.model,
+          tier: tiered.tier === 'frontier-pro' ? 'reasoning' : 'fast',
+          reason: tiered.reason,
+        };
+      }
       return {
         task: 'execution',
         model: userSelectedModel || MODEL_TIERS.reasoning,
         tier: 'reasoning',
         reason: 'Primary tool-calling studio execution model.',
       };
+    }
   }
 }
 

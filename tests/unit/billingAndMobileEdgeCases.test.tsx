@@ -91,7 +91,7 @@ describe('Billing, Credit Rollover & Mobile Studio Edge Cases', () => {
 
     expect(screen.getByText('Included in your plan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Current Plan — Manage Billing/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Top up \+1,000 Credits/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /\+1,000 cr/i })).toBeInTheDocument();
   });
 
   it('billingService.openBillingPortal falls back from Stripe 404 to Paystack manage link cleanly', async () => {

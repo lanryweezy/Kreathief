@@ -13,7 +13,14 @@ const MCP_ENDPOINT_URL = 'https://www.kreathief.com/api/mcp';
 const MCP_INSTALL_FALLBACK =
   'If Kreathief MCP is not connected yet, ask me to connect https://www.kreathief.com/api/mcp (setup guide at https://www.kreathief.com/mcp) before continuing.';
 
-export type McpClientId = 'claude-code' | 'claude-desktop' | 'chatgpt' | 'cursor-n8n' | 'six-bot-stack' | 'self-host';
+export type McpClientId =
+  | 'claude-code'
+  | 'claude-desktop'
+  | 'chatgpt'
+  | 'codex'
+  | 'cursor-n8n'
+  | 'six-bot-stack'
+  | 'self-host';
 type SkillCategory = 'all' | 'trending' | 'ads' | 'brand' | 'social';
 
 interface ClientSetupTab {
@@ -79,10 +86,22 @@ const CLIENT_TABS: ClientSetupTab[] = [
     steps: [
       'Open ChatGPT Settings -> Connectors / Developer Mode -> Create MCP Connector.',
       'Set the MCP Server URL to https://www.kreathief.com/api/mcp using Streamable HTTP transport.',
-      'Use any 1-click "Open in ChatGPT" skill card below to run layered design workflows immediately.',
+      'Describe your campaign in chat, let ChatGPT build the editable draft, then open it in Kreathief for the finishing touches.',
     ],
     snippetLabel: 'Connector URL',
     snippet: MCP_ENDPOINT_URL,
+  },
+  {
+    id: 'codex',
+    label: 'OpenAI Codex CLI',
+    transport: 'Streamable HTTP',
+    steps: [
+      'Register Kreathief MCP in Codex CLI using the single command below.',
+      'Ask Codex to generate a 12-angle ad batch, launch drop, or CMYK print layout directly from your product repo or brief.',
+      'Click the returned open_in_studio link to polish typography, pricing, and export layered PSD or 300 DPI CMYK PDF.',
+    ],
+    snippetLabel: 'Codex CLI command',
+    snippet: `codex mcp add kreathief --url ${MCP_ENDPOINT_URL}`,
   },
   {
     id: 'cursor-n8n',
@@ -380,6 +399,9 @@ function resolveInitialClient(propClient: McpClientId | undefined, tabParam: str
   const raw = (tabParam || '').toLowerCase();
   if (raw === 'chatgpt' || raw === 'openai') {
     return 'chatgpt';
+  }
+  if (raw === 'codex') {
+    return 'codex';
   }
   if (raw === 'claude-desktop' || raw === 'claude') {
     return 'claude-desktop';

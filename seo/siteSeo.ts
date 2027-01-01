@@ -191,7 +191,7 @@ export const STATIC_PAGE_SEO: StaticPageSeo[] = [
     path: '/mcp',
     title: 'Kreathief MCP | Connect Claude, ChatGPT & AI Agents to Editable Design',
     description:
-      'Connect Claude Opus 5.6, ChatGPT, Cursor, and n8n to Kreathief MCP (/api/mcp) with 29 tools and 14 slash skills for editable posters, 10x headline variants, carousels, and 450GSM mockups.',
+      'Connect Claude, ChatGPT, Cursor, and n8n to Kreathief MCP (/api/mcp) with 30 tools and 16 skills for editable posters, carousels, ads, and 450GSM mockups.',
     h1: 'Kreathief MCP: Editable Graphic Design for Claude, ChatGPT and AI Agents',
     intro: [
       'Connect Claude Opus 5.6, ChatGPT, Cursor, or n8n to Kreathief remote Streamable HTTP MCP server (/api/mcp) using 29 live design, headline multiplier, brand QA, carousel, and mockup tools.',
@@ -202,7 +202,7 @@ export const STATIC_PAGE_SEO: StaticPageSeo[] = [
     path: '/claude',
     title: 'Kreathief for Claude | Editable Graphic Design MCP Connector',
     description:
-      'Connect Claude Opus 5.6, Claude Sonnet 5.6, and Claude Code directly to Kreathief Studio via Streamable HTTP MCP to build editable layered posters, carousels, and 450GSM mockups.',
+      'Connect Claude Opus 5.6, Sonnet 5.6, and Claude Code to Kreathief Studio via MCP to build editable layered posters, carousels, and 450GSM mockups.',
     h1: 'Kreathief MCP for Claude Desktop, Claude Web and Claude Code',
     intro: [
       'Install Kreathief MCP in Claude in 10 seconds to generate real layered graphic design files, 10x ad headline variants, and print-ready posters.',
@@ -220,7 +220,7 @@ export const STATIC_PAGE_SEO: StaticPageSeo[] = [
     path: '/arena',
     title: 'Kreathief Design Arena | Blind AI Graphic Design Leaderboard',
     description:
-      'Vote blind on real editable graphic design posters rendered inside Kreathief Studio. Live Elo leaderboard comparing Claude Opus 5.6, GPT-6.3 Astra, Sonnet 5.6, Gemini 2.5 Pro, and Mistral 5 Flash.',
+      'Compare real editable graphic design posters rendered inside Kreathief Studio across Claude Opus 5.6, GPT-6.3 Astra, Sonnet 5.6, and Gemini 3.8 Flash.',
     h1: 'Kreathief Design Arena: Blind Editable Graphic Design Model Leaderboard',
     intro: [
       'Compare frontier AI models on real editable graphic design layouts judged by blind community votes, AutoFA zero-overlap QA scores, cost per poster, and wall-clock speed.',

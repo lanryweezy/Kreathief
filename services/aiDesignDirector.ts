@@ -32,6 +32,39 @@ import { resolveContextualIconUrl, fetchIconifyInlineDataUrl } from './iconifySe
 import { persistTemporaryMediaUrl } from './assetPersistenceService';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
 import { ARTBOARD_SCHEMA } from './aiDirector/directorSchemas';
+import { selectRotatedExemplars, formatRotatedExemplarsForPrompt } from './aiDirector/rotatedExemplarLibrary';
+
+/**
+ * Feature switch for Variety Changes #1 (8->3 divergent ideation) & #2 (rotated examples).
+ * Defaults to false so the baseline generator remains untouched unless explicitly enabled
+ * via options, VITE_DIVERGENT_VARIETY=1, or localStorage `kreathief_divergent_variety=1`.
+ */
+export function isDivergentVarietyEnabled(override?: boolean): boolean {
+  if (typeof override === 'boolean') {
+    return override;
+  }
+  try {
+    if (typeof window !== 'undefined' && window.localStorage?.getItem('kreathief_divergent_variety') === '1') {
+      return true;
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  try {
+    if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_DIVERGENT_VARIETY === '1') {
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export interface BlueprintGenerationOptions {
+  enableDivergentVariety?: boolean;
+  rotatedExemplarExcludeIds?: string[];
+  temperature?: number;
+}
 
 /**
  * ============================================
@@ -472,6 +505,14 @@ ANTI-SLOP LAWS:
 - 60-30-10 color discipline with WCAG >= 4.5:1 body contrast and >= 3:1 display contrast.
 - Headline 3.5x-6x larger than body copy. Max 2 font families per artboard. Keep all critical text >= 64px from canvas edges with zero overlapping text boxes.
 - NEVER bake text/letters/logos into image prompts. Preserve ALL user-supplied brand names, dates, venues, prices, URLs, and quoted phrases VERBATIM. Never use AI cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Transform your").
+- NEVER put a font family name (e.g., "Cormorant", "Space Grotesk", "Playfair Display", "Inter", "DM Sans", "Syne") into any layer's visible "text" field unless the user explicitly asks for a font specimen. The hero headline MUST contain the user's requested brand name or quoted headline.
+
+2027 HUMAN CRAFT & ANTI-SLOP VOCABULARY (use when brief fits handmade, mascot, process, tactile, surreal, zine, or riso aesthetics):
+- Handmade / Analog Craft: warm uncoated cotton paper grounds (#EFE7D8, #F4EFE6), monospace stamp metadata, clean breathing room for physical tape/Polaroid/wax-seal accents, zero plastic CGI lighting.
+- Friendly Brand Mascots: isolate one charming matte-vinyl or illustrated character cutout with crisp silhouette contrast and clear gaze toward the headline/CTA.
+- Process-Driven ("Show Your Working"): clean drafting/graph grid structure, crisp 1px architectural rules, numbered monospace specs, and bold cobalt/vermilion focal accents.
+- Surrealism & Real Textures: pair one bold unexpected scale juxtaposition or tactile 35mm analog subject with >= 40% clean negative space.
+- Custom Zine / Risograph Anti-Slop: commit to 2-3 high-contrast spot ink colors (cobalt #1D4ED8, vermilion #EF4444, chartreuse #8ACE00, matte ink #111113) on uncoated stock with strong display type (Syne, Anton, Bebas Neue, Playfair Display).
 
 LAYER ROLES:
 - "background" (zIndex 1): Solid color, editorial gradient, or clean text-free photo backdrop.
@@ -490,19 +531,38 @@ export const generateDesignBlueprint = async (
   width: number = 1080,
   height: number = 1080,
   strategyContext?: string,
-  creativeDirection?: string
+  creativeDirection?: string,
+  options?: BlueprintGenerationOptions
 ): Promise<DesignBlueprint> => {
   log.info('[DesignPlanner] Generating blueprint for prompt:', prompt);
-
-  const systemInstruction = DESIGN_PLANNER_SYSTEM_INSTRUCTION;
 
   // Lean single-source-of-truth user brief (eliminates 30K+ chars of stacked duplicate directives)
   const rawCutIdx = String(prompt || '').search(/\n\s*(?:===|PRE-FLIGHT)/i);
   const cleanUserBrief = (rawCutIdx > 0 ? prompt.slice(0, rawCutIdx) : prompt).trim();
-  const calRagExemplarDirective = formatCalRagDirectiveForPrompt(cleanUserBrief, { width, height }, 1);
+
+  const useDivergentVariety = isDivergentVarietyEnabled(options?.enableDivergentVariety);
+  let systemInstruction = DESIGN_PLANNER_SYSTEM_INSTRUCTION;
+  let rotatedExemplarIds: string[] = [];
+
+  if (useDivergentVariety) {
+    // Change #2: Strip the static cream (#F4EFE6) + Cormorant Garamond + Lagos example
+    // and inject 2 dynamically rotated, structurally diverse industry/mood examples instead.
+    const staticExampleIdx = DESIGN_PLANNER_SYSTEM_INSTRUCTION.indexOf('COMPACT JSON EXAMPLE');
+    const baseRulesOnly =
+      staticExampleIdx > 0
+        ? DESIGN_PLANNER_SYSTEM_INSTRUCTION.slice(0, staticExampleIdx).trim()
+        : DESIGN_PLANNER_SYSTEM_INSTRUCTION;
+    const rotated = selectRotatedExemplars(cleanUserBrief, 2, options?.rotatedExemplarExcludeIds || []);
+    rotatedExemplarIds = rotated.map((e) => e.id);
+    systemInstruction = `${baseRulesOnly}\n\n${formatRotatedExemplarsForPrompt(rotated)}\n\nReturn ONLY valid raw JSON matching the schema structure. Adapt palette, typography, and composition strictly to the user brief and assigned Divergent Concept — NEVER copy the examples' brand names or colors verbatim.`;
+  }
+
+  const calRagExemplarDirective = useDivergentVariety
+    ? ''
+    : formatCalRagDirectiveForPrompt(cleanUserBrief, { width, height }, 1);
   const requirementLedgerDirective = formatLedgerDirectiveForPrompt(buildRequirementLedger(cleanUserBrief));
   const brandBrainDirective = formatBrandBrainDirective();
-  const compactDirection = creativeDirection ? creativeDirection.slice(0, 900) : '';
+  const compactDirection = creativeDirection ? creativeDirection.slice(0, 1100) : '';
 
   const userMessage = `USER REQUEST (NON-NEGOTIABLE -- fulfill every visual, headline, color, and fact verbatim):
 "${cleanUserBrief}"
@@ -515,6 +575,8 @@ ${compactDirection ? `\nCREATIVE DIRECTION:\n${compactDirection}` : ''}
 
 Return ONLY valid raw JSON (artDirectionScratchpad, canvas, layers, metadata). Keep all text crisp, zero overlaps, >=64px edge margin.`;
 
+  const targetTemp = options?.temperature ?? (useDivergentVariety ? 0.65 : 0.45);
+
   try {
     const response = await callBackendGeminiAPI({
       modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-5.6',
@@ -522,7 +584,7 @@ Return ONLY valid raw JSON (artDirectionScratchpad, canvas, layers, metadata). K
       contents: [{ role: 'user', parts: [{ text: userMessage }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.45,
+        temperature: targetTemp,
         maxOutputTokens: 6144,
       },
     });
@@ -541,11 +603,53 @@ Return ONLY valid raw JSON (artDirectionScratchpad, canvas, layers, metadata). K
     const blueprint = safeParseJSON<DesignBlueprint | null>(rawText || 'null', null);
 
     if (blueprint && blueprint.canvas && blueprint.layers) {
-      // Ensure all layers have IDs
-      blueprint.layers = blueprint.layers.map((layer, i) => ({
-        ...layer,
-        id: layer.id || `layer_${i + 1}`,
-      }));
+      // Guard against lightweight models leaking font-family names (e.g. "Cormorant", "Space Grotesk", "Inter")
+      // into visible headline copy instead of the user's brand name or quoted headline (QA-BUG-005).
+      const FONT_NAME_ONLY_RE =
+        /^(?:cormorant(?:\s+garamond)?|space\s+grotesk|space\s+mono|playfair(?:\s+display)?|fraunces|bebas\s+neue|plus\s+jakarta\s+sans|dm\s+sans|jetbrains\s+mono|inter|syne|sora|outfit|cinzel|montserrat|roboto|ibm\s+plex\s+mono)$/i;
+      const quotedHeadlineMatch = cleanUserBrief.match(/["']([^"']{3,48})["']/);
+      const brandForMatch =
+        cleanUserBrief.match(
+          /\bfor\s+(?:a\s+)?(?:fictional\s+)?(?:[a-z]+\s+){0,3}(?:called|named)\s+([A-Z][A-Za-z0-9\s/-]{1,28})/i
+        ) || cleanUserBrief.match(/\bfor\s+([A-Z][A-Z0-9\s/-]{2,26})\b/);
+      const fallbackHeroCopy = (
+        quotedHeadlineMatch?.[1] ||
+        brandForMatch?.[1] ||
+        blueprint.metadata?.title ||
+        ''
+      ).trim();
+
+      // Ensure all layers have IDs and clean typography copy
+      blueprint.layers = blueprint.layers.map((layer, i) => {
+        const nextLayer = {
+          ...layer,
+          id: layer.id || `layer_${i + 1}`,
+        };
+        if (nextLayer.type === 'text' && nextLayer.properties?.text) {
+          const rawTxt = String(nextLayer.properties.text).trim();
+          const normalizedTxt = rawTxt.replace(/\s+/g, ' ');
+          if (
+            FONT_NAME_ONLY_RE.test(normalizedTxt) &&
+            !new RegExp(normalizedTxt.replace(/\s+/g, '\\s+'), 'i').test(cleanUserBrief)
+          ) {
+            if (fallbackHeroCopy) {
+              nextLayer.properties = {
+                ...nextLayer.properties,
+                text: fallbackHeroCopy,
+              };
+            }
+          }
+        }
+        return nextLayer;
+      });
+
+      if (rotatedExemplarIds.length > 0) {
+        (blueprint.metadata as any) = {
+          ...(blueprint.metadata || {}),
+          rotatedExemplarIds,
+          varietyMode: 'divergent_v2',
+        };
+      }
 
       log.info(`[DesignPlanner] Blueprint generated with ${blueprint.layers.length} layers`);
       return blueprint;

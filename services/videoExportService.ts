@@ -81,7 +81,8 @@ export function getSupportedVideoMimeType(preferredFormat?: 'webm' | 'mp4', hasA
     }
   }
 
-  return preferredFormat === 'mp4' ? 'video/mp4' : 'video/webm';
+  // Return empty string so MediaRecorder chooses the host browser's native default codec instead of throwing on unsupported mimeType
+  return '';
 }
 
 export interface PreCachedLayerBitmap {
@@ -952,7 +953,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
       finishError(err);
     };
 
-    recorder.start();
+    recorder.start(250);
     exportAudio?.start();
 
     const recordingStartMs = performance.now();
@@ -966,6 +967,11 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         options.onProgress?.(1, 'Finalizing video packaging...');
         setTimeout(() => {
           if (recorder.state !== 'inactive') {
+            try {
+              recorder.requestData();
+            } catch {
+              // Ignore if browser does not allow requestData before stop
+            }
             recorder.stop();
           } else {
             teardownStreams();

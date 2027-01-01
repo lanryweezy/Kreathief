@@ -22,6 +22,7 @@ export const CANVAS_SIZE_PRESETS = [
   // Video & Content
   { id: 'yt-thumb', name: 'YouTube Thumbnail', width: 1280, height: 720, category: 'Video' },
   { id: 'yt-short', name: 'YouTube Shorts', width: 1080, height: 1920, category: 'Video' },
+  { id: 'album-cover-3000', name: 'Album Cover (Spotify / Apple Music)', width: 3000, height: 3000, category: 'Video' },
   { id: 'podcast-cover', name: 'Podcast Cover', width: 3000, height: 3000, category: 'Video' },
   // Print
   { id: 'presentation', name: 'Presentation (16:9)', width: 1920, height: 1080, category: 'Print' },

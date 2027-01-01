@@ -84,11 +84,10 @@ export interface PlanConfig {
 }
 
 export const PLATFORM_METRICS = {
-  activeCreatorsCount: 10000,
-  activeCreatorsLabel: '10,000+',
-  generationsRunCount: 2500000,
-  projectsSavedCount: 850000,
-  workflowTimeSavedPercent: 73,
+  adAnglesPerPhoto: 12,
+  printDpiStandard: 300,
+  mcpToolsCount: 30,
+  exportFormatsCount: 9,
 } as const;
 
 export const PLANS: Record<'free' | 'pro' | 'team', PlanConfig> = {
@@ -149,7 +148,8 @@ export const PLANS: Record<'free' | 'pro' | 'team', PlanConfig> = {
     id: 'team',
     name: 'Team Studio',
     badge: 'Coming Soon',
-    description: 'Multiplayer collaboration, shared workspaces, and 2,000 monthly AI credits for studios.',
+    description:
+      'High-volume 2,000 monthly AI credits and 100 GB storage for studios. Multiplayer collaboration and role permissions are in active development.',
     monthlyPriceUsd: 49,
     annualPriceUsd: 39,
     monthlyPriceEur: 45,
